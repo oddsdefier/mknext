@@ -56,7 +56,7 @@ if (!layout.includes(`title: '${path.basename(appDirectory)}'`)) {
 if (doctorConfig.includes("from 'react-doctor'")) {
   throw new Error('React Doctor config uses a missing run-time export');
 }
-if (packageData.devDependencies.knip !== '6.41.0') throw new Error('Knip is not pinned');
+if (packageData.devDependencies.knip !== '6.44.0') throw new Error('Knip is not pinned');
 if (packageData.scripts.knip !== 'knip') throw new Error('Knip command is missing');
 if (oxfmtConfig.sortTailwindcss.stylesheet !== './app/globals.css') {
   throw new Error('Oxfmt does not use the Tailwind CSS v4 stylesheet');
