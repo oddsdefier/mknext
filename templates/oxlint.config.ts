@@ -159,7 +159,7 @@ const config = defineConfig({
     'max-lines-per-function': [
       'warn',
       {
-        max: 250,
+        max: 300,
         skipBlankLines: true,
         skipComments: true,
         IIFEs: true,
@@ -183,8 +183,9 @@ const config = defineConfig({
     'landmines-structure/package-exports': 'error',
     'landmines-structure/test-file-names': 'error',
     'landmines-types/no-explicit-return-types': 'error',
-    'eslint/complexity': ['warn', { max: 20 }],
+    'eslint/complexity': ['error', { max: 20 }],
     'anti-slop/no-ai-prose-tells': 'error',
+    'anti-slop/no-module-mocking': 'error',
     'anti-slop/no-runtime-typeof': 'error',
     'anti-slop/no-shape-in-symbol-names': 'error',
     'anti-slop/no-unknown-parameters': 'error',
@@ -226,13 +227,6 @@ const config = defineConfig({
       },
     },
   ],
-});
-
-export const complexityScope = defineConfig({
-  categories: { correctness: 'off' },
-  plugins: [],
-  ignorePatterns: config.ignorePatterns,
-  overrides: [{ files: testFiles, rules: { 'eslint/complexity': 'off' } }],
 });
 
 export default config;

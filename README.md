@@ -18,7 +18,7 @@ A generated app uses:
 - Tailwind CSS
 - shadcn/ui
 - Type-aware Oxlint with Cloudflare and Landmines
-- Six local anti-slop rules
+- Seven local anti-slop rules
 - Expanded audits with `pnpm lint:audit` and `pnpm lint:audit:app`
 - Oxfmt
 - Vitest

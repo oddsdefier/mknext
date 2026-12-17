@@ -47,6 +47,7 @@ set -o errexit
 }
 for rule in \
   'landmines-testing(no-test-doubles)' \
+  'anti-slop(no-module-mocking)' \
   'quality(no-conditional-empty-object-spread)' \
   'anti-slop(no-unknown-parameters)' \
   'anti-slop(no-utc-today-slice)' \
@@ -70,6 +71,26 @@ set -o errexit
 count=$(grep -c 'quality(no-known-value-widening)' <<<"$duplicate_output")
 [[ $count -eq 1 ]] || {
   printf 'FAIL: widening expression produced %s reports\n' "$count" >&2
+  exit 1
+}
+
+cat >"$test_dir/alias.ts" <<'TS'
+import { vi } from 'vitest';
+
+const mocker = vi;
+mocker.mock('./service');
+TS
+
+set +o errexit
+alias_output=$(cd "$root_dir" && node_modules/.bin/oxlint --config "$config" "$test_dir/alias.ts" 2>&1)
+alias_status=$?
+set -o errexit
+[[ $alias_status -ne 0 ]] || {
+  printf 'FAIL: aliased module mocking passed linting\n' >&2
+  exit 1
+}
+grep -Fq 'anti-slop(no-module-mocking)' <<<"$alias_output" || {
+  printf 'FAIL: aliased anti-slop(no-module-mocking) behavior was not reported\n%s\n' "$alias_output" >&2
   exit 1
 }
 

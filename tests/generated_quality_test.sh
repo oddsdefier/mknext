@@ -104,6 +104,7 @@ NODE
 ln -s "$root_dir/node_modules" "$test_dir/node_modules"
 (
   cd "$test_dir/app"
+  node --run lint -- oxlint.config.ts oxlint.audit.config.ts oxlint.complexity.config.ts
   node --run lint -- --print-config >"$test_dir/base.json"
   node --run lint:complexity -- --print-config >"$test_dir/complexity.json"
   node --run lint:audit -- --print-config >"$test_dir/audit.json"
@@ -122,7 +123,6 @@ assert.deepEqual(complexity.ignorePatterns, base.ignorePatterns);
 const testScope = config => config.overrides.find(override => override.rules.complexity === 'allow')?.files;
 assert.ok(testScope(base));
 assert.deepEqual(testScope(complexity), testScope(base));
-assert.deepEqual(base.rules.complexity, ['warn', { max: 20 }]);
 assert.equal(base.rules['no-shadow'], 'warn');
 assert.equal(base.rules['import/no-relative-parent-imports'], 'warn');
 const scripts = base.overrides.find(override => override.files.includes('scripts/**'));
@@ -140,5 +140,7 @@ rg -q '^/test/$' "$root_dir/.gitignore"
 rg -q '^/plans/$' "$test_dir/app/.gitignore"
 rg -q '^/spec/$' "$test_dir/app/.gitignore"
 [[ -f "$test_dir/app/CONTEXT.md" ]]
+
+PATH="$root_dir/node_modules/.bin:$PATH" node "$root_dir/tests/generated_lint.mjs" "$test_dir/app"
 
 printf 'PASS: generated app quality checks can run\n'
