@@ -165,6 +165,8 @@ create_install_pinned_tools() {
     "react-dom@$REACT_DOM_VERSION"
   run_in_app pnpm add --save-dev \
     "@changesets/cli@$CHANGESETS_VERSION" \
+    "@cloudflare/oxlint-config@$CLOUDFLARE_OXLINT_CONFIG_VERSION" \
+    "@interfere/landmines@$LANDMINES_VERSION" \
     "@oxlint/plugins@$OXlint_PLUGINS_VERSION" \
     "@tailwindcss/postcss@$TAILWIND_POSTCSS_VERSION" \
     "@types/node@$TYPES_NODE_VERSION" \
@@ -178,6 +180,7 @@ create_install_pinned_tools() {
     "lint-staged@$LINT_STAGED_VERSION" \
     "oxfmt@$OXFMT_VERSION" \
     "oxlint@$OXlint_VERSION" \
+    "oxlint-tsgolint@$OXlint_TSGOLINT_VERSION" \
     "react-doctor@$REACT_DOCTOR_VERSION" \
     "react-grab@$REACT_GRAB_VERSION" \
     "tailwindcss@$TAILWIND_VERSION" \
@@ -187,7 +190,23 @@ create_install_pinned_tools() {
 }
 
 create_oxlint() {
+  local components="$MKNEXT_CREATE_TARGET/components"
+  if [[ -f "$components/ui/button.tsx" ]]; then
+    sed -i.bak 's/import { cva, type VariantProps } from "class-variance-authority"/import { cva } from "class-variance-authority"\
+import type { VariantProps } from "class-variance-authority"/' "$components/ui/button.tsx"
+    rm "$components/ui/button.tsx.bak"
+  fi
+  if [[ -f "$components/theme-provider.tsx" ]]; then
+    sed -i.bak \
+      -e 's/import \* as React from "react"/import React from "react"/' \
+      -e 's/!(target instanceof HTMLElement)/!target || !("isContentEditable" in target) || !("tagName" in target)/' \
+      -e 's/target.isContentEditable ||/target.isContentEditable === true ||/' \
+      "$components/theme-provider.tsx"
+    rm "$components/theme-provider.tsx.bak"
+  fi
+
   copy_template_file oxlint.config.ts
+  copy_template_file oxlint.audit.config.ts
   mkdir -p "$MKNEXT_CREATE_TARGET/tools/oxlint"
   cp -R "$ROOT_DIR/templates/tools/oxlint/anti-slop" "$MKNEXT_CREATE_TARGET/tools/oxlint/"
 }

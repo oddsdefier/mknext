@@ -1,6 +1,8 @@
 {
   "ignorePatterns": [
     ".next/**",
+    ".mknext-sync-backups/**",
+    ".mknext-migrate-backups/**",
     "tools/oxlint/anti-slop/**"
   ],
   "printWidth": 100,

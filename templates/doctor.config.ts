@@ -1,4 +1,4 @@
-export default {
+const config = {
   blocking: 'error',
   noScore: true,
   ignore: {
@@ -10,3 +10,5 @@ export default {
     'react-doctor/no-high-complexity-react-function': 'warn',
   },
 };
+
+export default config;

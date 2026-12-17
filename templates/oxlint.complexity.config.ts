@@ -1,9 +1,11 @@
 import baseConfig from './oxlint.config.ts';
 
-export default {
+const config = {
   ...baseConfig,
   rules: {
     ...baseConfig.rules,
     'eslint/complexity': ['warn', { max: 15 }],
   },
 };
+
+export default config;

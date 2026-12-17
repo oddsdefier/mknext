@@ -14,10 +14,14 @@ run_doctor() {
   else
     local node_version
     node_version=$(node --version 2>/dev/null || true)
-    if ! node -e 'process.exit(Number(process.version.slice(1).split(".")[0]) < Number(process.argv[1]) ? 1 : 0)' "$NODE_MIN_VERSION"; then
-      printf 'problem: Node.js %s or newer is required\n' "$NODE_MIN_VERSION"
+    if ! node -e '
+      const [major, minor] = process.versions.node.split(".").map(Number);
+      const [minMajor, minMinor] = process.argv[1].split(".").map(Number);
+      process.exit(major >= 24 || (major === minMajor && minor >= minMinor) ? 0 : 1);
+    ' "$NODE_MIN_VERSION"; then
+      printf 'problem: Node.js %s (22.x) or 24+ is required\n' "$NODE_MIN_VERSION"
       status=unhealthy
-      problems+=("Node.js $NODE_MIN_VERSION or newer is required")
+      problems+=("Node.js $NODE_MIN_VERSION (22.x) or 24+ is required")
     else
       checks+=("Node.js $node_version")
     fi

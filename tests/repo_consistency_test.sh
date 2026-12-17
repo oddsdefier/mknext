@@ -7,6 +7,19 @@ set -o pipefail
 root_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 cd "$root_dir"
 
+source versions.env
+[[ "$OXlint_VERSION" == "$OXlint_PLUGINS_VERSION" ]]
+node --input-type=module - "$OXlint_VERSION" "$OXlint_TSGOLINT_VERSION" "$CLOUDFLARE_OXLINT_CONFIG_VERSION" "$LANDMINES_VERSION" <<'NODE'
+import assert from "node:assert/strict";
+import pkg from "./package.json" with { type: "json" };
+const [oxlint, tsgolint, cloudflare, landmines] = process.argv.slice(2);
+assert.equal(pkg.devDependencies.oxlint, oxlint);
+assert.equal(pkg.devDependencies["@oxlint/plugins"], oxlint);
+assert.equal(pkg.devDependencies["oxlint-tsgolint"], tsgolint);
+assert.equal(pkg.devDependencies["@cloudflare/oxlint-config"], cloudflare);
+assert.equal(pkg.devDependencies["@interfere/landmines"], landmines);
+NODE
+
 # install.sh and update.sh clone the newest release tag. A hardcoded commit or
 # checksum would go stale, because no release step writes one.
 if grep -qE 'MKNEXT_RELEASE_REF|MKNEXT_SOURCE_SHA256' install.sh versions.env lib/commands/update.sh; then

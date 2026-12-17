@@ -7,14 +7,17 @@ set -o pipefail
 root_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 test_dir=$(mktemp -d "$root_dir/.anti-slop-test.XXXXXX")
 trap 'rm -rf "$test_dir"' EXIT
-config="$root_dir/tests/anti-slop.config.ts"
+config="$root_dir/templates/oxlint.config.ts"
+export PATH="$root_dir/node_modules/.bin:$PATH"
 
 cat >"$test_dir/violations.ts" <<'TS'
 import { vi } from 'vitest';
 
-const mocker = vi;
-mocker.mock('./service');
+vi.mock('./service');
 
+export const today = new Date().toISOString().slice(0, 10);
+export const text = 'The app — a test';
+export const cast = source as string;
 const enabled = true;
 export const options = { ...(enabled ? ({}) : { value: 1 }) };
 
@@ -31,11 +34,11 @@ export function nested(): void {
 TS
 
 cat >"$test_dir/duplicate.ts" <<'TS'
-export const duplicate: object = {} as object;
+export const duplicate: object = {};
 TS
 
 set +o errexit
-output=$(cd "$root_dir" && pnpm exec oxlint --config "$config" "$test_dir/violations.ts" 2>&1)
+output=$(cd "$root_dir" && node_modules/.bin/oxlint --config "$config" "$test_dir/violations.ts" 2>&1)
 status=$?
 set -o errexit
 [[ $status -ne 0 ]] || {
@@ -43,42 +46,43 @@ set -o errexit
   exit 1
 }
 for rule in \
-  no-module-mocking \
-  no-conditional-empty-object-spread \
-  no-unknown-parameters \
-  no-unknown-returns \
-  no-known-value-widening; do
-  grep -q "anti-slop($rule)" <<<"$output" || {
+  'landmines-testing(no-test-doubles)' \
+  'quality(no-conditional-empty-object-spread)' \
+  'anti-slop(no-unknown-parameters)' \
+  'anti-slop(no-utc-today-slice)' \
+  'anti-slop(no-ai-prose-tells)' \
+  'anti-slop(require-safety-comment-for-type-assertion)' \
+  'quality(no-unknown-returns)' \
+  'quality(no-known-value-widening)'; do
+  grep -Fq "$rule" <<<"$output" || {
     printf 'FAIL: %s behavior was not reported\n%s\n' "$rule" "$output" >&2
     exit 1
   }
 done
 set +o errexit
-duplicate_output=$(cd "$root_dir" && pnpm exec oxlint --config "$config" "$test_dir/duplicate.ts" 2>&1)
+duplicate_output=$(cd "$root_dir" && node_modules/.bin/oxlint --config "$config" "$test_dir/duplicate.ts" 2>&1)
 duplicate_status=$?
 set -o errexit
 [[ $duplicate_status -ne 0 ]] || {
   printf 'FAIL: widening expression passed linting\n' >&2
   exit 1
 }
-count=$(grep -c 'anti-slop(no-known-value-widening)' <<<"$duplicate_output")
+count=$(grep -c 'quality(no-known-value-widening)' <<<"$duplicate_output")
 [[ $count -eq 1 ]] || {
   printf 'FAIL: widening expression produced %s reports\n' "$count" >&2
   exit 1
 }
 
 cat >"$test_dir/valid.ts" <<'TS'
-type Promise<T> = { value: T };
+declare const source: string;
+// WARNING: SAFETY: The consumer accepts text or numbers.
+export const value = source as string | number;
 
-export function customPromise(): Promise<unknown> {
-  return { value: 'unparsed' };
-}
-
-export function parse(cause: (unknown)): string {
-  return String(cause);
+export function parse(cause: unknown) {
+  return cause instanceof Error ? cause.message : String(cause);
 }
 TS
 
-(cd "$root_dir" && pnpm exec oxlint --config "$config" "$test_dir/valid.ts")
+(cd "$root_dir" && node_modules/.bin/oxlint --config "$config" "$test_dir/valid.ts")
 
 printf 'PASS: anti-slop rules enforce reviewed behavior\n'
