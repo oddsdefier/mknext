@@ -27,10 +27,28 @@ cmp -s "$test_dir/package.before.json" "$test_dir/app/package.json"
 [[ ! -e "$test_dir/app/.mknext-migrate-backups" ]]
 [[ ! -e "$test_dir/app/oxlint.config.ts" ]]
 
+mkdir -p "$test_dir/bin"
+cat >"$test_dir/bin/pnpm" <<'SH'
+#!/usr/bin/env bash
+set -o errexit
+set -o nounset
+set -o pipefail
+if [[ "${1:-}" == 'install' ]]; then
+  node -p "const d=require('./package.json').devDependencies??{}; ['eslint','oxlint','ultracite','oxfmt'].filter((k)=>Object.hasOwn(d,k)).join(',')" >>"$MKNEXT_INSTALL_LOG"
+fi
+exec "$MKNEXT_FAKE_PNPM" "$@"
+SH
+chmod +x "$test_dir/bin/pnpm"
+
 (
   cd "$test_dir/app"
-  PATH="$root_dir/tests/fakes:$PATH" "$root_dir/bin/mknext" --migrate --yes --quiet
+  MKNEXT_INSTALL_LOG="$test_dir/installs.log" \
+    MKNEXT_FAKE_PNPM="$root_dir/tests/fakes/pnpm" \
+    PATH="$test_dir/bin:$root_dir/tests/fakes:$PATH" \
+    "$root_dir/bin/mknext" --migrate --yes --quiet
 )
+printf 'eslint,oxfmt\noxlint,ultracite,oxfmt\n' >"$test_dir/installs.expected"
+cmp -s "$test_dir/installs.expected" "$test_dir/installs.log"
 node --input-type=module - "$test_dir/app" "$root_dir" <<'NODE'
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
@@ -132,8 +150,13 @@ cp "$test_dir/custom/.oxlintrc.json" "$test_dir/oxlint.before.json"
 cp "$test_dir/custom/.oxfmtrc.json" "$test_dir/oxfmt.before.json"
 (
   cd "$test_dir/custom"
-  PATH="$root_dir/tests/fakes:$PATH" "$root_dir/bin/mknext" --migrate --quiet
+  MKNEXT_INSTALL_LOG="$test_dir/custom-installs.log" \
+    MKNEXT_FAKE_PNPM="$root_dir/tests/fakes/pnpm" \
+    PATH="$test_dir/bin:$root_dir/tests/fakes:$PATH" \
+    "$root_dir/bin/mknext" --migrate --quiet
 )
+printf 'oxlint,oxfmt\n' >"$test_dir/custom-installs.expected"
+cmp -s "$test_dir/custom-installs.expected" "$test_dir/custom-installs.log"
 cmp -s "$test_dir/oxlint.before.json" "$test_dir/custom/.oxlintrc.json"
 cmp -s "$test_dir/oxfmt.before.json" "$test_dir/custom/.oxfmtrc.json"
 [[ ! -e "$test_dir/custom/oxlint.config.ts" ]]
