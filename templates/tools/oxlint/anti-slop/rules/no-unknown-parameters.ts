@@ -39,13 +39,36 @@ function parameterName(parameter: Parameter, sourceText: string): string {
     : sourceText.replace(/\s*:\s*unknown\s*$/u, '');
 }
 
-/** Disallow unknown inputs except explicitly named error-cause enrichment. */
+function isPromiseRejectionHandler(node: ParameterOwner): boolean {
+  if (node.type !== 'ArrowFunctionExpression' && node.type !== 'FunctionExpression') {
+    return false;
+  }
+  const { parent } = node;
+  if (parent.type !== 'CallExpression') return false;
+  const { callee } = parent;
+  if (
+    callee.type !== 'MemberExpression' ||
+    callee.computed ||
+    callee.property.type !== 'Identifier'
+  ) {
+    return false;
+  }
+  if (callee.property.name === 'catch') {
+    return parent.arguments[0] === node;
+  }
+  if (callee.property.name === 'then') {
+    return parent.arguments[0]?.type !== 'SpreadElement' && parent.arguments[1] === node;
+  }
+  return false;
+}
+
+/** Disallow unknown inputs except `cause` and inline promise rejection handlers. */
 export const noUnknownParametersRule = defineRule({
   meta: {
     type: 'problem',
     docs: {
       description:
-        'Disallow explicitly unknown function parameters except `cause`; decode unknown input at its I/O boundary instead.',
+        'Disallow explicitly unknown function parameters except `cause` and inline promise rejection handlers; decode unknown input at its I/O boundary instead.',
     },
     messages: {
       unknownParameter:
@@ -54,7 +77,9 @@ export const noUnknownParametersRule = defineRule({
   },
   createOnce(context) {
     const checkParameters = (node: ParameterOwner) => {
-      for (const parameter of node.params) {
+      const allowFirstUnknown = isPromiseRejectionHandler(node);
+      for (const [index, parameter] of node.params.entries()) {
+        if (allowFirstUnknown && index === 0 && parameter.type !== 'RestElement') continue;
         const annotation = parameterAnnotation(parameter);
         if (annotation?.typeAnnotation.type !== 'TSUnknownKeyword') continue;
         const name = parameterName(parameter, context.sourceCode.getText(parameter));

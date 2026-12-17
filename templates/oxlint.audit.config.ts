@@ -15,13 +15,28 @@ const TEST_FILES = findTestFiles();
 
 const NEXT_ROUTE_DEFAULT_EXPORT_FILES = [
   '{app,src/app}/**/{page,layout,loading,error,global-error,not-found,global-not-found,template,default,manifest,robots,sitemap,icon,apple-icon,opengraph-image,twitter-image,forbidden,unauthorized}.{js,jsx,ts,tsx}',
+  './proxy.{js,ts}',
+  'src/proxy.{js,ts}',
 ];
 
 const OBSOLETE_STACK_RULES = {
+  'nextjs/no-document-import-in-page': 'off',
+  'nextjs/no-duplicate-head': 'off',
+  'nextjs/no-head-import-in-document': 'off',
+  'nextjs/no-page-custom-font': 'off',
+  'nextjs/no-script-component-in-head': 'off',
+  'nextjs/no-styled-jsx-in-document': 'off',
+  'nextjs/no-title-in-document-head': 'off',
+  'nextjs/no-typos': 'off',
+  'no-implicit-globals': 'off',
   'oxc/no-async-endpoint-handlers': 'off',
   'react/forbid-component-props': 'off',
+  'react/invariant': 'off',
   'react/jsx-filename-extension': 'off',
   'react/jsx-no-literals': 'off',
+  'react/react-in-jsx-scope': 'off',
+  'react/todo': 'off',
+  'typescript/ban-tslint-comment': 'off',
 } satisfies OxlintConfig['rules'];
 
 const BASE_ERROR_AND_FORMATTER_CONFLICTS = {
@@ -33,6 +48,7 @@ const BASE_ERROR_AND_FORMATTER_CONFLICTS = {
   'typescript/non-nullable-type-assertion-style': 'off',
   'typescript/prefer-return-this-type': 'off',
   'typescript/strict-void-return': 'off',
+  'unicorn/empty-brace-spaces': 'off',
   'unicorn/no-instanceof-array': 'off',
   'unicorn/no-instanceof-builtins': 'off',
   'unicorn/number-literal-case': 'off',
@@ -56,6 +72,8 @@ const ES5_AND_CONFLICTING_STYLE_RULES = {
   'oxc/no-async-await': 'off',
   'oxc/no-optional-chaining': 'off',
   'oxc/no-rest-spread-properties': 'off',
+  'prefer-object-spread': 'off',
+  'react/hook-use-state': 'off',
   'typescript/promise-function-async': 'off',
   'unicorn/no-null': 'off',
   'vars-on-top': 'off',
@@ -78,9 +96,7 @@ const DUPLICATE_AND_DEPRECATED_RULES = {
   'require-await': 'off',
   'typescript/ban-types': 'off',
   'typescript/no-empty-interface': 'off',
-  'typescript/no-implied-eval': 'off',
   'typescript/no-var-requires': 'off',
-  'typescript/prefer-promise-reject-errors': 'off',
   'typescript/prefer-ts-expect-error': 'off',
   'unicorn/no-anonymous-default-export': 'off',
   'unicorn/no-lonely-if': 'off',
@@ -96,12 +112,29 @@ const DUPLICATE_AND_DEPRECATED_RULES = {
 
 const RULES_OUTSIDE_THE_AUDIT_BASELINE = {
   'typescript/no-unsafe-class-instance-assignment': 'off',
+  'vitest/padding-around-after-all-blocks': 'off',
   'vitest/padding-around-after-each-blocks': 'off',
   'vitest/padding-around-all': 'off',
   'vitest/padding-around-before-all-blocks': 'off',
   'vitest/padding-around-before-each-blocks': 'off',
   'vitest/padding-around-describe-blocks': 'off',
   'vitest/padding-around-expect-groups': 'off',
+  'vitest/padding-around-test-blocks': 'off',
+} satisfies OxlintConfig['rules'];
+
+const UNCONFIGURED_NOOP_RULES = {
+  'id-denylist': 'off',
+  'id-match': 'off',
+  'no-restricted-exports': 'off',
+  'no-restricted-globals': 'off',
+  'no-restricted-imports': 'off',
+  'no-restricted-properties': 'off',
+  'react/forbid-dom-props': 'off',
+  'react/forbid-elements': 'off',
+  'typescript/no-restricted-types': 'off',
+  'vitest/consistent-test-filename': 'off',
+  'vitest/no-restricted-matchers': 'off',
+  'vitest/no-restricted-vi-methods': 'off',
 } satisfies OxlintConfig['rules'];
 
 const NAMED_EXPORT_AND_NODE_RULES = {
@@ -122,7 +155,9 @@ const EMPTY_CATCH_RETURN_WORKAROUND_RULES = {
 
 const RULES_REENABLED_BY_BASE_OVERRIDES = {
   'react/function-component-definition': 'off',
+  'typescript/no-implied-eval': 'off',
   'typescript/only-throw-error': 'off',
+  'typescript/prefer-promise-reject-errors': 'off',
   'vitest/consistent-test-it': 'off',
   'vitest/prefer-called-exactly-once-with': 'off',
   'vitest/prefer-hooks-in-order': 'off',
@@ -130,10 +165,68 @@ const RULES_REENABLED_BY_BASE_OVERRIDES = {
   'vitest/require-awaited-expect-poll': 'off',
 } satisfies OxlintConfig['rules'];
 
-const RULES_REENABLED_IN_TEST_OVERRIDE = {
-  'vitest/require-hook': 'off',
-  'vitest/require-top-level-describe': 'off',
-} satisfies OxlintConfig['rules'];
+const TEST_ONLY_VITEST_RULES = [
+  'vitest/consistent-each-for',
+  'vitest/consistent-vitest-vi',
+  'vitest/expect-expect',
+  'vitest/hoisted-apis-on-top',
+  'vitest/max-expects',
+  'vitest/max-nested-describe',
+  'vitest/no-alias-methods',
+  'vitest/no-commented-out-tests',
+  'vitest/no-conditional-expect',
+  'vitest/no-conditional-in-test',
+  'vitest/no-conditional-tests',
+  'vitest/no-disabled-tests',
+  'vitest/no-duplicate-hooks',
+  'vitest/no-identical-title',
+  'vitest/no-import-node-test',
+  'vitest/no-interpolation-in-snapshots',
+  'vitest/no-large-snapshots',
+  'vitest/no-mocks-import',
+  'vitest/no-standalone-expect',
+  'vitest/no-test-prefixes',
+  'vitest/no-test-return-statement',
+  'vitest/no-unneeded-async-expect-function',
+  'vitest/prefer-called-times',
+  'vitest/prefer-called-with',
+  'vitest/prefer-comparison-matcher',
+  'vitest/prefer-each',
+  'vitest/prefer-equality-matcher',
+  'vitest/prefer-expect-assertions',
+  'vitest/prefer-expect-resolves',
+  'vitest/prefer-expect-type-of',
+  'vitest/prefer-importing-vitest-globals',
+  'vitest/prefer-lowercase-title',
+  'vitest/prefer-snapshot-hint',
+  'vitest/prefer-spy-on',
+  'vitest/prefer-strict-boolean-matchers',
+  'vitest/prefer-strict-equal',
+  'vitest/prefer-to-be',
+  'vitest/prefer-to-be-object',
+  'vitest/prefer-to-contain',
+  'vitest/prefer-to-have-been-called-times',
+  'vitest/prefer-to-have-length',
+  'vitest/prefer-todo',
+  'vitest/require-hook',
+  'vitest/require-local-test-context-for-concurrent-snapshots',
+  'vitest/require-mock-type-parameters',
+  'vitest/require-to-throw-message',
+  'vitest/require-top-level-describe',
+  'vitest/valid-describe-callback',
+  'vitest/valid-expect',
+  'vitest/valid-expect-in-promise',
+  'vitest/valid-title',
+] as const satisfies ReadonlyArray<keyof NonNullable<OxlintConfig['rules']>>;
+
+type TestOnlyVitestRule = (typeof TEST_ONLY_VITEST_RULES)[number];
+
+const RULES_REENABLED_IN_TEST_OVERRIDE: Partial<Record<TestOnlyVitestRule, 'off'>> = {};
+const TEST_OVERRIDE_VITEST_RULES: Partial<Record<TestOnlyVitestRule, 'warn'>> = {};
+for (const rule of TEST_ONLY_VITEST_RULES) {
+  RULES_REENABLED_IN_TEST_OVERRIDE[rule] = 'off';
+  TEST_OVERRIDE_VITEST_RULES[rule] = 'warn';
+}
 
 const TUNED_AUDIT_RULES = {
   'import/no-unassigned-import': ['warn', { allow: ['server-only', '**/*.css'] }],
@@ -170,6 +263,7 @@ const TUNED_AUDIT_RULES = {
         'maxDuration',
         'metadata',
         'prefetch',
+        'preferredRegion',
         'revalidate',
         'runtime',
         'size',
@@ -178,7 +272,6 @@ const TUNED_AUDIT_RULES = {
     },
   ],
   'unicorn/no-useless-undefined': ['warn', { checkArguments: false }],
-  'vitest/valid-expect': ['warn', { maxArgs: 2 }],
 } satisfies OxlintConfig['rules'];
 
 const config = defineConfig({
@@ -197,14 +290,12 @@ const config = defineConfig({
     {
       files: ['**/*.{ts,tsx,mts,cts}'],
       rules: {
+        'unicorn/new-for-builtins': 'off',
         'unicorn/no-this-assignment': 'off',
       },
     },
     {
-      files: [
-        ...NEXT_ROUTE_DEFAULT_EXPORT_FILES,
-        './*.config.{js,cjs,mjs,ts,cts,mts}',
-      ],
+      files: [...NEXT_ROUTE_DEFAULT_EXPORT_FILES, './*.config.{js,cjs,mjs,ts,cts,mts}'],
       rules: {
         'import/no-default-export': 'off',
       },
@@ -218,8 +309,8 @@ const config = defineConfig({
     {
       files: TEST_FILES,
       rules: {
-        'vitest/require-hook': 'warn',
-        'vitest/require-top-level-describe': 'warn',
+        ...TEST_OVERRIDE_VITEST_RULES,
+        'vitest/valid-expect': ['warn', { maxArgs: 2 }],
       },
     },
   ],
@@ -231,14 +322,13 @@ const config = defineConfig({
     ...CONFLICTING_VITEST_RULES_FOR_TESTS_AND_HELPERS,
     ...DUPLICATE_AND_DEPRECATED_RULES,
     ...RULES_OUTSIDE_THE_AUDIT_BASELINE,
+    ...UNCONFIGURED_NOOP_RULES,
     ...NAMED_EXPORT_AND_NODE_RULES,
     ...OXLINT_FALSE_POSITIVE_RULES,
     ...EMPTY_CATCH_RETURN_WORKAROUND_RULES,
     ...RULES_REENABLED_BY_BASE_OVERRIDES,
     ...RULES_REENABLED_IN_TEST_OVERRIDE,
     ...TUNED_AUDIT_RULES,
-    'prefer-object-spread': 'off',
-    'react/hook-use-state': 'off',
   },
 });
 
