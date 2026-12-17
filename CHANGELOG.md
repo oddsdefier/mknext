@@ -1,5 +1,44 @@
 # mknext
 
+## 1.5.0
+
+### Minor Changes
+
+- a3dfce9: Switch generated class helpers from `cn` to `cnfast`.
+  Convert standard `cn`, `clsx`, and `tailwind-merge` helpers in `lib/utils` and `src/lib/utils` during `sync` and `migrate`.
+  Preserve custom helpers and packages still referenced in source files.
+  Enable `minimumReleaseAgeStrict: true` in new apps, apply the 72-hour strict release-age check to `shadcn eject` during `mknext create`, and require `minimumReleaseAgeStrict: true` in `mknext audit`.
+  Update `mknext sync` to require pnpm, preserve `package.json` `type`, custom scripts, unrelated dependency ranges, and `lint-staged` commands, install pinned packages, format only managed configs, and restore managed files on failure, including removing newly created `tools/oxlint/anti-slop`.
+  Use POSIX `grep -Fxq` without requiring `rg` during `mknext sync`.
+  Create missing managed files during `mknext migrate` instead of exiting early.
+  Run `build` after `typecheck` in `mknext ci --ci github`.
+  Verify that `block-ai-pr-attribution.sh` is executable during guard hook verification.
+  Switch `strip-ai-pr-body.yml` from `pull_request_target` to `pull_request` with a same-repository guard.
+- aa1e59b: Add `lib/resolve-safe-versions.mjs` to resolve the newest exact `X.Y.Z` version within each managed package's compatible range (`^`, `~`, or lockstep pairs for React, Tailwind CSS, and Oxlint) that passes `minimumReleaseAge` (honoring `minimumReleaseAgeExclude`) and `trustPolicy: no-downgrade` (`_npmUser.trustedPublisher` > `dist.attestations` > none within `trustPolicyIgnoreAfter`), while keeping `versions.env` as exact minimum-safe floors and offline fallbacks.
+  Wire safe version resolution into `mknext create` (resolving `shadcn` once for `init` and `eject`), `mknext sync` (preserving exact in-range versions already in `package.json`), and `mknext migrate`, updating generated `knip.json` `$schema` to the resolved `knip` version and skipping network lookups on `--dry-run`, `MKNEXT_PINNED=1`, or `npm_config_offline=true`.
+  Pass `PNPM_CONFIG_TRUST_POLICY=no-downgrade` and `PNPM_CONFIG_TRUST_POLICY_IGNORE_AFTER=43200` alongside the release-age settings on both `shadcn init` and `shadcn eject` in `mknext create`.
+  Pass `--save-exact` to `pnpm add` in `mknext create` and refresh `pnpm-lock.yaml` with `pnpm install --lockfile-only --ignore-scripts` after stripping `^`/`~` prefixes so `pnpm install --frozen-lockfile` succeeds immediately on a fresh app.
+- a3dfce9: Upgrade generated linting to `oxlint --type-aware` with `oxlint-tsgolint`, `@cloudflare/oxlint-config`, and ten `@interfere/landmines` error rules.
+  Add `oxlint.audit.config.ts` with filtered `lint:audit` and `lint:audit:app` scripts.
+  Replace 10 local `anti-slop` rules with `no-ai-prose-tells` and `no-utc-today-slice`, keeping 7 local rules total with `no-module-mocking` narrowed to Vitest `{ spy: true }` calls.
+  Exempt the first non-rest parameter of inline `.catch()` and `.then()` rejection handlers in `anti-slop/no-unknown-parameters`.
+  Keep `complexity` as an error above 20 outside tests, warn above 300 lines per function, add a `scripts/**` override, and adjust warning severities.
+  Restore full default elements for `jsx-a11y/alt-text`, add a directive `ignorePattern` to `capitalized-comments`, and configure Oxlint `settings` for `Image` and `Link`.
+  Disable `typescript/prefer-namespace-keyword`, enable `typescript/no-implied-eval` and `typescript/prefer-promise-reject-errors` as errors on TypeScript files, and move `react/react-in-jsx-scope` (`off`) from base to `oxlint.audit.config.ts`.
+  In `oxlint.audit.config.ts`, scope 51 `vitest/*` rules to test files and disable `unicorn/new-for-builtins` on TypeScript files.
+  In `oxlint.audit.config.ts`, disable 8 Pages Router `nextjs/*` rules, 12 unconfigured no-op rules, and 4 obsolete rules, and allow `preferredRegion` exports plus default exports in `./proxy.{js,ts}` and `src/proxy.{js,ts}`.
+  Run only the `complexity` rule (warning above 15) in `oxlint.complexity.config.ts`, reusing `ignorePatterns` and complexity-disabled overrides from `oxlint.config.ts`.
+  Update `mknext ci` to run `oxlint --type-aware`, `mknext sync` to upgrade default `oxlint .` scripts, and `mknext migrate` to install the new stack when no Oxlint config exists.
+  Raise required Node.js from `>=22` to `^22.18.0 || >=24.0.0` in `mknext`, generated apps, and `mknext doctor`, and switch generated GitHub CI to Node 24 with `typecheck` before `lint`.
+  Exclude `.mknext-sync-backups` and `.mknext-migrate-backups` from generated `tsconfig.json` and `.oxfmtrc.json`, and adjust generated shadcn `button.tsx` and `theme-provider.tsx` for the new rules.
+  Align generated ignore patterns across `oxlint.config.ts` (`coverage/**`, `.vercel/**`) and `.oxfmtrc.json` (`out/**`, `build/**`, `coverage/**`, `.vercel/**`, `.react-doctor/**`, `next-env.d.ts`).
+  Update generated `knip.json` `$schema` to `6.56.0`.
+- 1192c1a: Pin `ultracite` `8.3.2` and bump `@interfere/landmines` to `0.1.1` in `versions.env`, root `package.json`, `lib/oxlint.mjs`, and `mknext create`.
+  Raise the Node.js requirement to `^22.22.2 || >=24.15.0` (`NODE_MIN_VERSION=22.22.2`) and validate full semver in `mknext doctor`.
+  Extend Ultracite `core`, `react`, `next`, and `vitest` presets before `@cloudflare/oxlint-config` in `templates/oxlint.config.ts`, preserving existing rule options, severities, curated exclusions, TS-only overrides, and non-weakened `oxlint.audit.config.ts` rules.
+  Add `check` (`ultracite check`), `fix` (`ultracite fix`), and `lint:doctor` (`ultracite doctor`) scripts to generated apps while preserving custom user scripts during `mknext sync` and keeping `.oxfmtrc.json` unchanged.
+  Merge Ultracite's `PostToolUse` write hook (`pnpm exec ultracite fix --hook`) idempotently for existing `.claude/` and `.codex/` configs and ignore `/.claude/settings.local.json`.
+
 ## 1.4.2
 
 ### Patch Changes
