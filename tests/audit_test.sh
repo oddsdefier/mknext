@@ -60,6 +60,18 @@ for setting in minimumReleaseAgeStrict trustPolicyIgnoreAfter; do
   )
 done
 
+(
+  cd "$test_dir/app"
+  sed 's/^minimumReleaseAgeStrict:.*/minimumReleaseAgeStrict: false/' pnpm-workspace.yaml >pnpm-workspace.yaml.tmp
+  mv pnpm-workspace.yaml.tmp pnpm-workspace.yaml
+  if PATH="$test_dir/bin:$root_dir/tests/fakes:$PATH" \
+    "$root_dir/bin/mknext" audit --quiet 2>/dev/null; then
+    printf 'FAIL: audit should reject non-strict release-age checks\n' >&2
+    exit 1
+  fi
+  cp "$root_dir/templates/pnpm-workspace.yaml" pnpm-workspace.yaml
+)
+
 # Test 3: audit detects tracked .env file
 (
   cd "$test_dir/app"

@@ -159,7 +159,12 @@ The audit checks every generated supply-chain setting.
 `sync` updates mknext-owned configuration files.
 It preserves application-owned files and custom package scripts.
 Application-owned files include Next.js and TypeScript configuration.
-They also include `.gitignore`, `pnpm-workspace.yaml`, and `lib/utils.ts`.
+They also include `.gitignore` and `pnpm-workspace.yaml`.
+Sync preserves custom helpers in `lib/utils.ts` and `src/lib/utils.ts`.
+It converts standard class helpers to `cnfast`.
+It installs pinned packages and preserves unrelated dependency ranges.
+It backs up managed files before package installation.
+It restores those files after a failed update.
 
 ## Tool boundaries
 
@@ -172,7 +177,10 @@ No Prettier config is generated.
 
 React Doctor owns React checks.
 React Grab provides development element selection.
-The `cn` package owns conditional Tailwind CSS class merging.
+The `cnfast` package merges conditional Tailwind CSS classes.
+`lib/class-utilities.mjs` plans standard helper updates and dependency changes.
+Migration and sync share that plan.
+They preserve custom helpers and packages with other source references.
 Knip owns unused code and dependency checks.
 Vitest owns tests.
 TypeScript owns type checks.

@@ -55,7 +55,7 @@ Check the current package version before a pin change.
 No command uses `@latest`. The shadcn create command uses the pinned `SHADCN_VERSION`.
 
 Keep the minimum release age active.
-Generated apps set `minimumReleaseAgeStrict: false` so a new pinned package does not stop the install.
+Generated apps set `minimumReleaseAgeStrict: true` to enforce release-age checks during installs.
 Doctor enforces the minimum release age when it updates direct dependencies.
 Doctor must not change the minimum-release config.
 

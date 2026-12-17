@@ -26,18 +26,43 @@ sync_assert_local_path() {
 sync_backup_file() {
   local file=$1
   sync_assert_local_path "$file"
-  [[ -e "$file" ]] || return 0
-  if [[ -L "$PWD/.mknext-sync-backups" ]]; then
-    log_error 'sync backup directory cannot be a symbolic link'
-    return 1
-  fi
+  sync_assert_local_path .mknext-sync-backups
   if [[ -z "$MKNEXT_SYNC_BACKUP_DIR" ]]; then
-    MKNEXT_SYNC_BACKUP_DIR="$PWD/.mknext-sync-backups/$(date -u +%Y%m%dT%H%M%SZ)-$$"
-    mkdir -p "$MKNEXT_SYNC_BACKUP_DIR"
+    mkdir -p "$PWD/.mknext-sync-backups"
+    MKNEXT_SYNC_BACKUP_DIR=$(mktemp -d "$PWD/.mknext-sync-backups/sync-XXXXXX")
+    : >"$MKNEXT_SYNC_BACKUP_DIR/.files"
   fi
-  mkdir -p "$MKNEXT_SYNC_BACKUP_DIR/$(dirname "$file" | sed 's#^./##')"
-  cp -R "$file" "$MKNEXT_SYNC_BACKUP_DIR/$file"
+  if rg --fixed-strings --line-regexp --quiet -- "$file" "$MKNEXT_SYNC_BACKUP_DIR/.files"; then
+    return 0
+  fi
+  if [[ -e "$file" ]]; then
+    mkdir -p "$MKNEXT_SYNC_BACKUP_DIR/$(dirname "$file")"
+    cp -R "$file" "$MKNEXT_SYNC_BACKUP_DIR/$file"
+  fi
+  printf '%s\n' "$file" >>"$MKNEXT_SYNC_BACKUP_DIR/.files"
 }
+
+sync_restore() {
+  local status=$1 file
+  if ((status == 0)) || [[ -z "$MKNEXT_SYNC_BACKUP_DIR" ]]; then return "$status"; fi
+  while IFS= read -r file; do
+    sync_assert_local_path "$file" || return 1
+    rm -rf "$PWD/$file"
+    if [[ -e "$MKNEXT_SYNC_BACKUP_DIR/$file" ]]; then
+      mkdir -p "$(dirname "$PWD/$file")"
+      cp -R "$MKNEXT_SYNC_BACKUP_DIR/$file" "$PWD/$file"
+    fi
+  done <"$MKNEXT_SYNC_BACKUP_DIR/.files"
+  log_error "sync failed; restored project files from $MKNEXT_SYNC_BACKUP_DIR"
+  log_error 'Reinstall original dependencies if the installation changed them.'
+  return "$status"
+}
+
+run_sync() (
+  MKNEXT_SYNC_BACKUP_DIR=''
+  trap 'sync_restore $?' EXIT
+  sync_apply
+)
 
 sync_copy_template() {
   local relative_path=$1
@@ -49,10 +74,7 @@ sync_copy_template() {
     return 0
   fi
 
-  if [[ -e "$destination" || -L "$destination" ]] &&
-    ! cmp -s "$ROOT_DIR/templates/$relative_path" "$destination"; then
-    sync_backup_file "$relative_path"
-  fi
+  sync_backup_file "$relative_path"
   mkdir -p "$(dirname "$destination")"
   cp "$ROOT_DIR/templates/$relative_path" "$destination"
 }
@@ -62,6 +84,7 @@ sync_write_marker() {
     log_info 'DRY RUN sync: .mknext'
     return 0
   fi
+  sync_backup_file .mknext
   local marker="$PWD/.mknext.tmp.$$"
   printf 'ci=%s\nmode=%s\npreset=%s\nregion=%s\n' \
     "$MKNEXT_CONFIG_CI" "$MKNEXT_CONFIG_MODE" "$MKNEXT_CONFIG_PRESET" "$MKNEXT_CONFIG_REGION" >"$marker"
@@ -78,7 +101,7 @@ sync_vercel_config() {
   rm -f "$PWD/vercel.json.bak"
 }
 
-run_sync() {
+sync_apply() {
   [[ -f .mknext ]] || {
     log_error '.mknext project marker is missing'
     return 1
@@ -90,7 +113,29 @@ run_sync() {
     ui_banner
     log_step 'Synchronizing project files with mknext templates...'
   fi
-  MKNEXT_SYNC_BACKUP_DIR=''
+  if ((MKNEXT_SYNC_DRY_RUN == 0)); then
+    sync_assert_local_path package.json
+    node --input-type=module - "$PWD/package.json" <<'NODE'
+import { readFile } from 'node:fs/promises';
+const data = JSON.parse(await readFile(process.argv[2], 'utf8'));
+if (data.packageManager && !data.packageManager.startsWith('pnpm@')) {
+  throw new Error('sync supports pnpm projects; use migrate for npm lint tools');
+}
+NODE
+    local file class_files
+    for file in package.json pnpm-lock.yaml .mknext; do
+      sync_backup_file "$file"
+    done
+    class_files=$(node --input-type=module - "$ROOT_DIR/lib/class-utilities.mjs" <<'NODE'
+import { pathToFileURL } from 'node:url';
+const { classUtilityFiles } = await import(pathToFileURL(process.argv[2]));
+process.stdout.write(classUtilityFiles.join('\n'));
+NODE
+    )
+    while IFS= read -r file; do
+      sync_backup_file "$file"
+    done <<<"$class_files"
+  fi
 
   sync_copy_template oxlint.config.ts
   sync_copy_template .oxfmtrc.json
@@ -143,6 +188,7 @@ run_sync() {
     if ((MKNEXT_SYNC_DRY_RUN == 0)); then
       if claude_guard_paths_writable "$PWD"; then
         sync_backup_file .claude/settings.local.json
+        sync_backup_file .claude/hooks
       fi
       install_claude_guard "$PWD"
     else
@@ -152,6 +198,7 @@ run_sync() {
 
   if has_codex_dir "$PWD"; then
     if ((MKNEXT_SYNC_DRY_RUN == 0)); then
+      sync_backup_file .codex/hooks
       sync_backup_file .codex/hooks.json
       sync_backup_file .codex/config.toml
       install_codex_guard "$PWD"
@@ -162,9 +209,19 @@ run_sync() {
 
   sync_vercel_config
   if ((MKNEXT_SYNC_DRY_RUN == 0)); then
-    node "$ROOT_DIR/lib/update-package.mjs" "$PWD"
+    node "$ROOT_DIR/lib/update-package.mjs" "$PWD" --sync
+    pnpm install --no-frozen-lockfile --no-prod
     if [[ -x "$PWD/node_modules/.bin/oxfmt" ]]; then
-      "$PWD/node_modules/.bin/oxfmt" --write . >/dev/null 2>&1 || {
+      local -a format_files=()
+      while IFS= read -r file; do
+        case "$file" in
+          lib/utils.*|src/lib/utils.*|pnpm-lock.yaml) continue ;;
+          *.ts|*.json|*.md|*.yml|*.yaml|tools/oxlint/anti-slop)
+            [[ ! -e "$file" ]] || format_files+=("$file")
+            ;;
+        esac
+      done <"$MKNEXT_SYNC_BACKUP_DIR/.files"
+      "$PWD/node_modules/.bin/oxfmt" --write "${format_files[@]}" >/dev/null || {
         log_error 'project formatter failed during sync'
         return 1
       }
