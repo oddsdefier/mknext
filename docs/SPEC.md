@@ -80,10 +80,10 @@ The defaults are `ci=local`, `mode=autonomous`, `preset=b67ek3WsVs`, and `region
 1. Resolve the app name and target path.
 2. Check pnpm. Install the pinned pnpm version when corepack is available.
 3. Create the target parent folder.
-4. Run the pinned shadcn CLI with `--preset CODE --template next`.
+4. Run the resolved exact shadcn CLI with `--preset CODE --template next` under strict release-age and trust policies.
 5. Write `.mknext` and run the base install.
 6. Keep the minimum release age active and strict (`minimumReleaseAgeStrict: true`).
-7. Install pinned packages and write package scripts.
+7. Install resolved exact packages with `--save-exact`, write package scripts, and refresh `pnpm-lock.yaml` with `pnpm install --lockfile-only --ignore-scripts` when present.
 8. Add Oxlint and anti-slop rules.
 9. Add Oxfmt.
 10. Add Vitest and a sample test.
@@ -274,9 +274,13 @@ It exits with code `1` when a check fails.
 
 ## Package pins
 
-`versions.env` is the source for pinned versions.
-Pinned npm packages do not use `@latest`.
-The shadcn scaffold command uses the pinned `SHADCN_VERSION` value.
+`versions.env` is the source for exact minimum-safe floor versions and offline fallbacks.
+During `create`, `sync`, and `migrate`, `lib/resolve-safe-versions.mjs` resolves the newest exact `X.Y.Z` version within each managed package's compatible range (`^`, `~`, or lockstep pairs for `react`/`react-dom`, `tailwindcss`/`@tailwindcss/postcss`, and `oxlint`/`@oxlint/plugins`) that is not deprecated, stays at or below `dist-tags.latest`, meets `minimumReleaseAge` (or `minimumReleaseAgeExclude`), and avoids a trust downgrade under `trustPolicy: no-downgrade` (`_npmUser.trustedPublisher` > `dist.attestations` > none within `trustPolicyIgnoreAfter`).
+Resolution skips `--dry-run`, `MKNEXT_PINNED=1`, and `npm_config_offline=true`, and never auto-resolves `PNPM_VERSION`, `NODE_MIN_VERSION`, `SOCKET_CLI_VERSION`, or `MKNEXT_SOURCE_REPOSITORY`.
+`sync` and `migrate` keep an existing exact in-range version in `package.json` as a minimum so updates never downgrade.
+Network or policy failures warn and fall back to the exact `versions.env` floor.
+`create` resolves `SHADCN_VERSION` once so `shadcn init` and `shadcn eject` run the same exact version, and updates `knip.json` `$schema` to match `KNIP_VERSION` (as does `sync`).
+Managed npm packages do not use `@latest`.
 Generated `package.json` dependency versions are exact.
 
 `mknext` does not write or change `.npmrc`.

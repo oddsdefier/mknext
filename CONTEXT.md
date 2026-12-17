@@ -11,7 +11,7 @@ It targets macOS and Linux.
 - A **generated app** is a Next.js project from `mknext create`.
 - A **template** is a file under `templates/`. `create` and `sync` copy templates into generated apps.
 - A **guard** is a hook that blocks unsafe agent actions. See `.claude/hooks/` and `.codex/hooks/`.
-- A **pin** is a fixed version in `versions.env`. Nothing installs a floating version.
+- A **pin** is a fixed `X.Y.Z` version in `versions.env` used as a minimum-safe floor and offline fallback. Nothing installs a floating version.
 - A **release tag** is a `vX.Y.Z` git tag. `install.sh` and `update` clone the newest tag.
 - Cloudflare supplies `quality/*` through `@nkzw/oxlint-config`. Landmines adds ten rules.
 - An **anti-slop rule** is a custom Oxlint rule under `templates/tools/oxlint/anti-slop/`.
@@ -22,7 +22,7 @@ It targets macOS and Linux.
 - `minimumReleaseAge: 4320` stays in `pnpm-workspace.yaml`. Do not lower it.
 - `trustPolicy: no-downgrade` stays in `pnpm-workspace.yaml`. Do not remove it.
 - `trustPolicyIgnoreAfter: 43200` limits trust checks to packages from the last 30 days.
-- Every mknext-managed dependency version comes from `versions.env`.
+- Every mknext-managed dependency starts from an exact floor in `versions.env`. `lib/resolve-safe-versions.mjs` may pick a newer safe aged and trusted exact `X.Y.Z` inside its compatible range unless `MKNEXT_PINNED=1` or `npm_config_offline=true`.
 - `install.sh` and `update` clone a release tag. They never hardcode a commit or checksum.
 `.github/workflows/release.yml` creates the tag when `VERSION` changes on `main`.
 - Some files exist in both the repo root and `templates/`. Keep them identical.

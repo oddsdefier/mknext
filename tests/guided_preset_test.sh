@@ -5,6 +5,7 @@ set -o nounset
 set -o pipefail
 
 root_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+export MKNEXT_PINNED=1
 python3 - "$root_dir" <<'PY'
 import errno
 import os

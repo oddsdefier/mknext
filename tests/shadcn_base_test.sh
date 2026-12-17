@@ -5,19 +5,30 @@ set -o nounset
 set -o pipefail
 
 root_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+export MKNEXT_PINNED=1
 test_dir=$(mktemp -d)
 trap 'rm -rf "$test_dir"' EXIT
 
 chmod +x "$root_dir/tests/fakes/pnpm"
 check_log="$test_dir/checks.log"
+shadcn_env_log="$test_dir/shadcn-env.log"
 : >"$check_log"
+: >"$shadcn_env_log"
 mkdir -p "$test_dir/home/.config/mknext"
 printf 'preset=userPreset456\n' >"$test_dir/home/.config/mknext/config"
 
 MKNEXT_CHECK_LOG="$check_log" \
+  MKNEXT_SHADCN_ENV_LOG="$shadcn_env_log" \
+  MKNEXT_FAKE_CREATE_LOCK=1 \
   HOME="$test_dir/home" \
   PATH="$root_dir/tests/fakes:$PATH" \
   "$root_dir/bin/mknext" create --name "$test_dir/app" --preset customPreset123 --yes --quiet
+
+rg -q '^init no-downgrade 43200$' "$shadcn_env_log"
+rg -q '^eject no-downgrade 43200$' "$shadcn_env_log"
+rg -q '^pnpm add --save-exact class-variance-authority@' "$check_log"
+rg -q '^pnpm add --save-dev --save-exact @changesets/cli@' "$check_log"
+rg -q '^pnpm install --lockfile-only --ignore-scripts$' "$check_log"
 
 rg -q '^pnpm dlx shadcn@4.24.1 init --preset customPreset123 --template next --name app\.mknext\.[A-Za-z0-9]+ --yes$' "$check_log"
 rg -q '^pnpm dlx shadcn@4.24.1 eject --yes$' "$check_log" || {
