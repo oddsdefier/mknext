@@ -117,7 +117,7 @@ The generated app does not use Prettier.
 Oxlint is the only general linter.
 `pnpm lint` uses `oxlint-tsgolint` for type checks.
 `@cloudflare/oxlint-config` supplies `quality/*` through `@nkzw/oxlint-config`.
-`@interfere/landmines` adds ten rules. The local plugin adds six.
+`@interfere/landmines` adds ten rules. The local plugin adds seven.
 `pnpm lint:audit` loads `oxlint.audit.config.ts`.
 `pnpm lint:audit:app` limits that audit to application code.
 
@@ -126,9 +126,11 @@ It sorts Tailwind CSS v4 classes in markup and in `cn` and `cva` calls.
 The create command formats the completed app before it exits.
 lint-staged runs Oxfmt on supported staged files.
 
-The main Oxlint config warns when complexity exceeds 20.
-Generated apps use `lint:complexity` to check only complexity above 15.
-Normal lint and the complexity report share file exclusions.
+`pnpm lint` fails above complexity 20.
+It warns above 300 lines per function.
+Oxlint skips blank lines and comments.
+The complexity report checks only complexity above 15.
+Both commands share file exclusions.
 
 React Doctor runs its own React checks.
 Its high-complexity React rule uses the tool's built-in limit.
