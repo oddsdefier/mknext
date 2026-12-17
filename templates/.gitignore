@@ -41,6 +41,7 @@ yarn-error.log*
 next-env.d.ts
 
 /.mknext-sync-backups/
+/.claude/settings.local.json
 
 # ai agent scratchpads, draft plans, and specs
 /plans/

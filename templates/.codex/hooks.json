@@ -20,6 +20,17 @@
           }
         ]
       }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "apply_patch",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "pnpm exec ultracite fix --hook"
+          }
+        ]
+      }
     ]
   }
 }

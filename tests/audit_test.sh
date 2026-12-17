@@ -187,6 +187,10 @@ JS
     printf 'FAIL: sync installed the Claude guard when it was turned off\n' >&2
     exit 1
   }
+  [[ ! -e .claude/settings.local.json ]] || {
+    printf 'FAIL: sync created .claude/settings.local.json when the Claude guard was turned off\n' >&2
+    exit 1
+  }
   MKNEXT_ENABLE_CLAUDE_GUARD=0 PATH="$test_dir/bin:$root_dir/tests/fakes:$PATH" \
     "$root_dir/bin/mknext" audit --quiet
   rm -rf .claude
@@ -534,6 +538,83 @@ YAML
     exit 1
   }
   rm -rf .codex
+)
+
+# Test 21: sync merges Ultracite PostToolUse hooks idempotently and ignores settings.local.json
+(
+  cd "$test_dir/app"
+  mkdir -p .claude .codex
+  printf '{"hooks":{"PreToolUse":[{"matcher":"CustomPre","hooks":[{"type":"command","command":"echo custom-pre"}]}],"PostToolUse":[{"matcher":"Write|Edit","hooks":[{"type":"command","command":"echo custom-post"}]}]}}\n' >.claude/settings.local.json
+  printf '{"hooks":{"PreToolUse":[{"matcher":"CustomPre","hooks":[{"type":"command","command":"echo custom-pre"}]}],"PostToolUse":[{"matcher":"apply_patch","hooks":[{"type":"command","command":"echo custom-post"}]}]}}\n' >.codex/hooks.json
+
+  PATH="$test_dir/bin:$root_dir/tests/fakes:$PATH" "$root_dir/bin/mknext" sync --quiet
+  PATH="$test_dir/bin:$root_dir/tests/fakes:$PATH" "$root_dir/bin/mknext" sync --quiet
+
+  node --input-type=module - "$root_dir" <<'NODE'
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+
+const rootDir = process.argv[2];
+const command = 'pnpm exec ultracite fix --hook';
+const claude = JSON.parse(readFileSync('.claude/settings.local.json', 'utf8'));
+const codex = JSON.parse(readFileSync('.codex/hooks.json', 'utf8'));
+const codexTemplate = JSON.parse(readFileSync(path.join(rootDir, 'templates/.codex/hooks.json'), 'utf8'));
+
+const countHooks = (entries, matcher, expectedCommand) =>
+  (entries ?? []).filter((entry) =>
+    entry.matcher === matcher &&
+    (entry.hooks ?? []).some((hook) => hook.type === 'command' && hook.command === expectedCommand)
+  ).length;
+
+assert.equal(countHooks(claude.hooks.PreToolUse, 'CustomPre', 'echo custom-pre'), 1);
+assert.equal(countHooks(claude.hooks.PreToolUse, 'Read', '${CLAUDE_PROJECT_DIR}/.claude/hooks/block-production-env-read.sh'), 1);
+assert.equal(countHooks(claude.hooks.PreToolUse, 'Bash', '${CLAUDE_PROJECT_DIR}/.claude/hooks/block-ai-pr-attribution.sh'), 1);
+assert.equal(countHooks(claude.hooks.PostToolUse, 'Write|Edit', 'echo custom-post'), 1);
+const claudeUltracite = claude.hooks.PostToolUse.filter((entry) =>
+  (entry.hooks ?? []).some((hook) => hook.command === command)
+);
+assert.deepEqual(claudeUltracite, [{ matcher: 'Write|Edit', hooks: [{ type: 'command', command }] }]);
+
+assert.equal(countHooks(codex.hooks.PreToolUse, 'CustomPre', 'echo custom-pre'), 1);
+assert.equal(
+  countHooks(
+    codex.hooks.PreToolUse,
+    'Read|read_file|view_file|file_read|cat|shell_command|exec_command',
+    './.codex/hooks/block-production-env-read.sh',
+  ),
+  1,
+);
+assert.equal(countHooks(codex.hooks.PostToolUse, 'apply_patch', 'echo custom-post'), 1);
+const codexUltracite = codex.hooks.PostToolUse.filter((entry) =>
+  (entry.hooks ?? []).some((hook) => hook.command === command)
+);
+assert.deepEqual(codexUltracite, [{ matcher: 'apply_patch', hooks: [{ type: 'command', command }] }]);
+assert.deepEqual(codexTemplate.hooks.PostToolUse, [{ matcher: 'apply_patch', hooks: [{ type: 'command', command }] }]);
+NODE
+
+  .claude/hooks/validate-production-env-guard.sh || {
+    printf 'FAIL: Claude guard self-test failed with PostToolUse hook\n' >&2
+    exit 1
+  }
+  PATH="$test_dir/bin:$root_dir/tests/fakes:$PATH" "$root_dir/bin/mknext" audit --quiet || {
+    printf 'FAIL: audit failed with Ultracite PostToolUse hooks configured\n' >&2
+    exit 1
+  }
+
+  git -c core.excludesfile=/dev/null check-ignore -q .claude/settings.local.json || {
+    printf 'FAIL: generated .gitignore does not ignore .claude/settings.local.json\n' >&2
+    exit 1
+  }
+  if git -c core.excludesfile=/dev/null check-ignore -q .claude/settings.json; then
+    printf 'FAIL: generated .gitignore should not ignore .claude/settings.json\n' >&2
+    exit 1
+  fi
+  if git -c core.excludesfile=/dev/null check-ignore -q .codex/hooks.json; then
+    printf 'FAIL: generated .gitignore should not ignore .codex/hooks.json\n' >&2
+    exit 1
+  fi
+  rm -rf .claude .codex
 )
 
 printf 'PASS: mknext audit and security checks pass\n'
