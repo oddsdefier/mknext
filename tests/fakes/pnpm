@@ -9,7 +9,7 @@ if [[ -n "${MKNEXT_CHECK_LOG:-}" ]]; then
 fi
 
 if [[ "${1:-}" == '--version' ]]; then
-  printf '%s\n' "${MKNEXT_FAKE_PNPM_VERSION:-12.16.1}"
+  printf '%s\n' "${MKNEXT_FAKE_PNPM_VERSION:-12.29.0}"
   exit 0
 fi
 
@@ -43,7 +43,7 @@ if [[ "${1:-}" == 'install' && -n "${MKNEXT_EXPECT_PACKAGE_MANAGER:-}" ]]; then
   fi
 fi
 
-if [[ "${1:-}" == 'dlx' && "${2:-}" == "shadcn@${MKNEXT_FAKE_SHADCN_VERSION:-4.23.0}" && "${3:-}" == 'eject' ]]; then
+if [[ "${1:-}" == 'dlx' && "${2:-}" == "shadcn@${MKNEXT_FAKE_SHADCN_VERSION:-4.24.1}" && "${3:-}" == 'eject' ]]; then
   if [[ "${MKNEXT_FAKE_SHADCN_EJECT_FAIL:-0}" == 1 ]]; then
     printf 'shadcn eject failed\n' >&2
     exit 1
@@ -59,7 +59,7 @@ NODE
   exit 0
 fi
 
-if [[ "${1:-}" == 'dlx' && "${2:-}" == "shadcn@${MKNEXT_FAKE_SHADCN_VERSION:-4.23.0}" && "${3:-}" == 'init' ]]; then
+if [[ "${1:-}" == 'dlx' && "${2:-}" == "shadcn@${MKNEXT_FAKE_SHADCN_VERSION:-4.24.1}" && "${3:-}" == 'init' ]]; then
   project_name=''
   preset=''
   template=''

@@ -19,8 +19,8 @@ MKNEXT_CHECK_LOG="$check_log" \
   PATH="$root_dir/tests/fakes:$PATH" \
   "$root_dir/bin/mknext" create --name "$test_dir/app" --preset customPreset123 --yes --quiet
 
-rg -q '^pnpm dlx shadcn@4.23.0 init --preset customPreset123 --template next --name app\.mknext\.[A-Za-z0-9]+ --yes$' "$check_log"
-rg -q '^pnpm dlx shadcn@4.23.0 eject --yes$' "$check_log" || {
+rg -q '^pnpm dlx shadcn@4.24.1 init --preset customPreset123 --template next --name app\.mknext\.[A-Za-z0-9]+ --yes$' "$check_log"
+rg -q '^pnpm dlx shadcn@4.24.1 eject --yes$' "$check_log" || {
   printf 'FAIL: create retains the vulnerable shadcn CLI dependency\n' >&2
   exit 1
 }
@@ -38,7 +38,7 @@ MKNEXT_CHECK_LOG="$check_log" \
   PATH="$root_dir/tests/fakes:$PATH" \
   "$root_dir/bin/mknext" create --name "$test_dir/config-app" --yes --quiet
 
-rg -q '^pnpm dlx shadcn@4.23.0 init --preset userPreset456 --template next --name config-app\.mknext\.[A-Za-z0-9]+ --yes$' "$check_log"
+rg -q '^pnpm dlx shadcn@4.24.1 init --preset userPreset456 --template next --name config-app\.mknext\.[A-Za-z0-9]+ --yes$' "$check_log"
 rg -q '^preset=userPreset456$' "$test_dir/config-app/.mknext"
 
 if MKNEXT_FAKE_SHADCN_EJECT_FAIL=1 \
