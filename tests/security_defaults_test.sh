@@ -14,11 +14,19 @@ PATH="$root_dir/tests/fakes:$PATH" \
 
 app_dir="$test_dir/secure-app"
 workflow="$app_dir/.github/workflows/ci.yml"
+strip_workflow="$app_dir/.github/workflows/strip-ai-pr-body.yml"
 protection_script="$app_dir/scripts/configure-main-protection.sh"
 
 [[ -f "$app_dir/.gitleaks.toml" ]]
 [[ -f "$workflow" ]]
+[[ -f "$strip_workflow" ]]
 [[ -x "$protection_script" ]]
+rg -q '^  pull_request:$' "$strip_workflow"
+if rg -q 'pull_request_target' "$strip_workflow"; then
+  printf 'FAIL: strip-ai-pr-body must not use pull_request_target\n' >&2
+  exit 1
+fi
+rg -q 'if: github\.event\.pull_request\.head\.repo != null && github\.event\.pull_request\.head\.repo\.full_name == github\.repository' "$strip_workflow"
 rg -q 'gitleaks git --staged --redact \.' "$app_dir/.husky/pre-commit"
 rg -q 'pnpm audit' "$workflow"
 rg -q 'pnpm knip' "$workflow"

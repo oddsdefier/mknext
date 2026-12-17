@@ -52,9 +52,6 @@ run_ci() {
   start_ci_job typecheck pnpm run typecheck
   start_ci_job audit pnpm audit
   start_ci_job gitleaks gitleaks git --redact .
-  if [[ "$MKNEXT_CONFIG_CI" == github ]]; then
-    start_ci_job build pnpm run build
-  fi
 
   for index in "${!MKNEXT_CI_PIDS[@]}"; do
     if wait "${MKNEXT_CI_PIDS[$index]}"; then
@@ -64,6 +61,17 @@ run_ci() {
       failed=1
     fi
   done
+
+  # Run build after the parallel checks because typecheck and build both write .next/types.
+  if [[ "$MKNEXT_CONFIG_CI" == github ]]; then
+    log_info 'START: build'
+    if pnpm run build; then
+      log_info 'PASS: build'
+    else
+      log_error 'check failed: build'
+      failed=1
+    fi
+  fi
 
   if [[ -t 1 && "${MKNEXT_QUIET:-0}" -eq 0 ]]; then
     printf '\n'
