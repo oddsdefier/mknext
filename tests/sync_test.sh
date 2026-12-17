@@ -93,6 +93,21 @@ NODE
   grep -qx 'old audit' oxlint.audit.config.ts
 )
 
+# A failed sync removes tools/oxlint/anti-slop when it was absent before sync.
+(
+  cp -R "$test_dir/app" "$test_dir/no-antislop"
+  cd "$test_dir/no-antislop"
+  rm -rf tools
+  if MKNEXT_FAKE_PNPM_INSTALL_FAIL=1 PATH="$root_dir/tests/fakes:$PATH" "$root_dir/bin/mknext" sync --quiet; then
+    printf 'FAIL: sync accepted an installation failure\n' >&2
+    exit 1
+  fi
+  [[ ! -e tools/oxlint/anti-slop ]] || {
+    printf 'FAIL: sync left tools/oxlint/anti-slop behind after rollback\n' >&2
+    exit 1
+  }
+)
+
 # Test 4: formatter errors fail sync
 (
   cd "$test_dir/app"

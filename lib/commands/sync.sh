@@ -47,7 +47,7 @@ sync_restore() {
   if ((status == 0)) || [[ -z "$MKNEXT_SYNC_BACKUP_DIR" ]]; then return "$status"; fi
   while IFS= read -r file; do
     sync_assert_local_path "$file" || return 1
-    rm -rf "$PWD/$file"
+    rm -rf "${PWD:?}/${file:?}"
     if [[ -e "$MKNEXT_SYNC_BACKUP_DIR/$file" ]]; then
       mkdir -p "$(dirname "$PWD/$file")"
       cp -R "$MKNEXT_SYNC_BACKUP_DIR/$file" "$PWD/$file"
@@ -148,8 +148,8 @@ NODE
   if [[ -d "$ROOT_DIR/templates/tools/oxlint/anti-slop" ]]; then
     if ((MKNEXT_SYNC_DRY_RUN == 0)); then
       sync_assert_local_path tools/oxlint/anti-slop
+      sync_backup_file tools/oxlint/anti-slop
       if [[ -d "$PWD/tools/oxlint/anti-slop" ]]; then
-        sync_backup_file tools/oxlint/anti-slop
         rm -rf "$PWD/tools/oxlint/anti-slop"
       fi
       mkdir -p "$PWD/tools/oxlint"

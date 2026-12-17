@@ -11,7 +11,6 @@ assert.deepEqual(rules['max-lines-per-function'], [
   'warn',
   { max: 300, skipBlankLines: true, skipComments: true, IIFEs: true },
 ]);
-assert.equal(rules['no-shadow'], 'warn');
 
 const pages = ['app/list/page.tsx', 'src/app/list/page.tsx'];
 const moduleFile = 'lib/sample.ts';

@@ -82,7 +82,7 @@ The defaults are `ci=local`, `mode=autonomous`, `preset=b67ek3WsVs`, and `region
 3. Create the target parent folder.
 4. Run the pinned shadcn CLI with `--preset CODE --template next`.
 5. Write `.mknext` and run the base install.
-6. Keep the minimum release age active and non-blocking.
+6. Keep the minimum release age active and strict (`minimumReleaseAgeStrict: true`).
 7. Install pinned packages and write package scripts.
 8. Add Oxlint and anti-slop rules.
 9. Add Oxfmt.
@@ -222,6 +222,7 @@ It preserves custom code in `lib/utils.ts` and `src/lib/utils.ts`.
 - It detects server secrets in `'use client'` files.
 - It requires top-level `permissions` in GitHub Actions workflows.
 - It checks `minimumReleaseAge: 4320` in `pnpm-workspace.yaml`.
+- It checks `minimumReleaseAgeStrict: true` in `pnpm-workspace.yaml`.
 - It checks `trustPolicy: no-downgrade` in `pnpm-workspace.yaml`.
 - `--setup-safe-install` installs safe package manager wrappers and backs up shell configuration files.
 - If `.claude` exists, the audit checks its production environment protection hooks.
@@ -253,7 +254,7 @@ Generated apps block AI attribution marks in commits and pull requests.
 
 `mknext doctor` checks:
 
-- Node.js on `PATH`, at `NODE_MIN_VERSION` or newer
+- Node.js on `PATH`, matching `^22.18.0 || >=24.0.0` (rejects Node 23)
 - pnpm on `PATH`
 - Gitleaks on `PATH`
 - The `.mknext` marker
@@ -326,7 +327,7 @@ The v1 build must meet these checks:
 9. A generated app has `.mknext`, `.gitignore`, and `vercel.json`.
 10. `mknext ci` uses project-local tools.
 11. `mknext doctor` reports setup problems. `--update` updates direct dependencies.
-12. A generated app keeps the minimum release age active and non-blocking.
+12. A generated app keeps the minimum release age active and strict (`minimumReleaseAgeStrict: true`).
 13. The root Changesets command keeps `package.json` and `VERSION` in sync.
 14. A generated app has Gitleaks config and local secret scanning.
 15. A generated app audits dependencies in local and remote CI.
