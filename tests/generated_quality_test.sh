@@ -139,10 +139,22 @@ assert.deepEqual(base.rules['no-warning-comments'], ['deny', { terms: ['@nocommi
 assert.equal(base.rules['unicorn/new-for-builtins'], 'deny');
 assert.equal(base.rules['unicorn/no-this-assignment'], 'deny');
 assert.equal(base.rules['nextjs/no-page-custom-font'], 'allow');
+assert.equal(base.rules['nextjs/no-before-interactive-script-outside-document'], 'allow');
 assert.equal(base.rules['node/global-require'], 'allow');
+assert.equal(base.rules['node/callback-return'], 'allow');
+assert.equal(base.rules['node/handle-callback-err'], 'allow');
+assert.equal(base.rules['node/no-path-concat'], 'allow');
+assert.equal(base.rules['react/no-set-state'], 'allow');
+assert.equal(base.rules['unicorn/prefer-default-parameters'], 'allow');
+assert.equal(base.rules['jsdoc/check-tag-names'], 'allow');
+assert.equal(base.rules['jsdoc/require-property-type'], 'allow');
+assert.equal(base.rules['import/no-amd'], 'allow');
+assert.equal(base.rules['import/no-webpack-loader-syntax'], 'allow');
+assert.equal(base.rules['typescript/no-require-imports'], 'deny');
+assert.equal(base.rules['unicorn/prefer-module'], 'deny');
 assert.equal(audit.rules['max-depth'], 'warn');
 assert.equal(audit.rules['jsx_a11y/no-autofocus'], 'warn');
-assert.equal(audit.rules['import/no-commonjs'], 'warn');
+assert.equal(audit.rules['import/no-commonjs'], 'allow');
 assert.deepEqual(audit.rules['unicorn/no-useless-undefined'], ['deny', { checkArguments: false }]);
 for (const profile of [base, audit]) {
   assert.equal(profile.options.typeAware, true);
@@ -175,6 +187,7 @@ const baseTestOverrides = base.overrides.filter(
   override => override.files.some(file => file.includes('test,spec')),
 );
 assert.equal(baseTestOverrides.at(-2)?.rules['vitest/prefer-to-be-truthy'], 'allow');
+assert.equal(baseTestOverrides.at(-2)?.rules['vitest/no-commented-out-tests'], 'allow');
 assert.deepEqual(baseTestOverrides.at(-2)?.rules['no-empty-function'], [
   'warn',
   { allow: ['arrowFunctions', 'functions', 'methods'] },
