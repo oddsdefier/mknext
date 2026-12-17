@@ -229,6 +229,8 @@ region=sin1
 
 ## Supply-chain rule
 
+`create`, `sync`, and `migrate` treat `versions.env` as exact minimum-safe floors and pick the newest exact `X.Y.Z` version within each compatible range that satisfies the release-age and trust-downgrade policy.
+Set `MKNEXT_PINNED=1` (or `npm_config_offline=true`) to skip registry checks and install the exact `versions.env` versions.
 `mknext doctor` does not change the minimum-release config.
 pnpm can stop an install when a package is too new.
 Do not bypass that check.

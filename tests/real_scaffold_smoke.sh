@@ -12,6 +12,7 @@ MKNEXT_ENABLE_CLAUDE_GUARD=0 \
   "$root_dir/bin/mknext" create --name "$test_dir/real-app" --yes --quiet
 
 cd "$test_dir/real-app"
+pnpm install --frozen-lockfile
 cp app/page.tsx "$test_dir/page.before.tsx"
 node --input-type=module <<'NODE'
 import { readFile, writeFile } from 'node:fs/promises';
@@ -36,7 +37,10 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { cn } from './lib/utils.ts';
 const data = JSON.parse(await readFile('package.json', 'utf8'));
-assert.equal(data.dependencies.cnfast, '0.2.0');
+const cnfastMatch = /^(\d+)\.(\d+)\.(\d+)$/.exec(data.dependencies.cnfast ?? '');
+assert.ok(cnfastMatch, `cnfast must be exact semver: ${data.dependencies.cnfast}`);
+const [, cnMajor, cnMinor, cnPatch] = cnfastMatch.map(Number);
+assert.ok(cnMajor === 0 && cnMinor === 2 && cnPatch >= 0, `unexpected cnfast: ${data.dependencies.cnfast}`);
 assert.ok(!data.dependencies.clsx);
 assert.ok(!data.dependencies['tailwind-merge']);
 assert.equal(cn('p-2', false && 'hidden', ['p-4']), 'p-4');

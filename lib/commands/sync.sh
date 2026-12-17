@@ -210,6 +210,15 @@ NODE
 
   sync_vercel_config
   if ((MKNEXT_SYNC_DRY_RUN == 0)); then
+    local workspace_file="$ROOT_DIR/templates/pnpm-workspace.yaml"
+    if [[ -f "$PWD/pnpm-workspace.yaml" ]]; then
+      workspace_file="$PWD/pnpm-workspace.yaml"
+    fi
+    load_resolved_versions \
+      --workspace "$workspace_file" \
+      --existing-package "$PWD/package.json" \
+      "${MKNEXT_SYNC_VERSION_VARS[@]}"
+    update_knip_schema "$PWD/knip.json"
     node "$ROOT_DIR/lib/update-package.mjs" "$PWD" --sync
     pnpm install --no-frozen-lockfile --no-prod
     if [[ -x "$PWD/node_modules/.bin/oxfmt" ]]; then

@@ -106,6 +106,8 @@ create_shadcn_app() {
     cd "$(dirname "$MKNEXT_CREATE_TARGET")" || exit 1
     PNPM_CONFIG_MINIMUM_RELEASE_AGE=4320 \
       PNPM_CONFIG_MINIMUM_RELEASE_AGE_STRICT=true \
+      PNPM_CONFIG_TRUST_POLICY=no-downgrade \
+      PNPM_CONFIG_TRUST_POLICY_IGNORE_AFTER=43200 \
       pnpm dlx "shadcn@$SHADCN_VERSION" init \
       --preset "$MKNEXT_CONFIG_PRESET" \
       --template next \
@@ -125,6 +127,8 @@ create_shadcn_app() {
   node "$ROOT_DIR/lib/update-package.mjs" "$MKNEXT_CREATE_TARGET" --package-manager-only
   PNPM_CONFIG_MINIMUM_RELEASE_AGE=4320 \
     PNPM_CONFIG_MINIMUM_RELEASE_AGE_STRICT=true \
+    PNPM_CONFIG_TRUST_POLICY=no-downgrade \
+    PNPM_CONFIG_TRUST_POLICY_IGNORE_AFTER=43200 \
     run_in_app pnpm dlx "shadcn@$SHADCN_VERSION" eject --yes
 }
 
@@ -159,13 +163,13 @@ create_minimum_release_config() {
 
 create_install_pinned_tools() {
   log_info '  → Installing pinned packages (React, Next.js, Oxlint, Oxfmt, Vitest, Knip)...'
-  run_in_app pnpm add \
+  run_in_app pnpm add --save-exact \
     "class-variance-authority@$CVA_VERSION" \
     "cnfast@$CNFAST_VERSION" \
     "next@$NEXT_VERSION" \
     "react@$REACT_VERSION" \
     "react-dom@$REACT_DOM_VERSION"
-  run_in_app pnpm add --save-dev \
+  run_in_app pnpm add --save-dev --save-exact \
     "@changesets/cli@$CHANGESETS_VERSION" \
     "@cloudflare/oxlint-config@$CLOUDFLARE_OXLINT_CONFIG_VERSION" \
     "@interfere/landmines@$LANDMINES_VERSION" \
@@ -190,6 +194,9 @@ create_install_pinned_tools() {
     "ultracite@$ULTRACITE_VERSION" \
     "vitest@$VITEST_VERSION"
   node "$ROOT_DIR/lib/update-package.mjs" "$MKNEXT_CREATE_TARGET"
+  if [[ -f "$MKNEXT_CREATE_TARGET/pnpm-lock.yaml" ]]; then
+    run_in_app pnpm install --lockfile-only --ignore-scripts
+  fi
 }
 
 create_oxlint() {
@@ -229,6 +236,7 @@ create_react_doctor() {
 
 create_knip() {
   copy_template_file knip.json
+  update_knip_schema "$MKNEXT_CREATE_TARGET/knip.json"
 }
 
 create_complexity_gates() {
@@ -455,6 +463,9 @@ run_create() {
     run_create_step 1 "Resolve project name: $project_name" create_resolve_name
     run_create_step 2 'Ensure pnpm is available' create_ensure_pnpm
     run_create_step 3 'Create the app directory and marker' create_app_directory
+    if ((MKNEXT_CREATE_DRY_RUN == 0)); then
+      load_resolved_versions --workspace "$ROOT_DIR/templates/pnpm-workspace.yaml" "${MKNEXT_CREATE_VERSION_VARS[@]}"
+    fi
     run_create_step 4 'Scaffold Next.js with shadcn' create_shadcn_app
     run_create_step 5 'Install base dependencies' create_install_base_dependencies
     run_create_step 6 'Check minimum release age' create_minimum_release_config
