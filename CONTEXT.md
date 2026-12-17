@@ -13,11 +13,12 @@ It targets macOS and Linux.
 - A **guard** is a hook that blocks unsafe agent actions. See `.claude/hooks/` and `.codex/hooks/`.
 - A **pin** is a fixed version in `versions.env`. Nothing installs a floating version.
 - A **release tag** is a `vX.Y.Z` git tag. `install.sh` and `update` clone the newest tag.
+- Cloudflare supplies `quality/*` through `@nkzw/oxlint-config`. Landmines adds ten rules.
 - An **anti-slop rule** is a custom Oxlint rule under `templates/tools/oxlint/anti-slop/`.
 
 ## Rules that do not change
 
-- Generated apps use Oxlint and Oxfmt. They never use ESLint or Prettier.
+- Generated apps use type-aware Oxlint and Oxfmt. They never use ESLint or Prettier.
 - `minimumReleaseAge: 4320` stays in `pnpm-workspace.yaml`. Do not lower it.
 - `trustPolicy: no-downgrade` stays in `pnpm-workspace.yaml`. Do not remove it.
 - `trustPolicyIgnoreAfter: 43200` limits trust checks to packages from the last 30 days.

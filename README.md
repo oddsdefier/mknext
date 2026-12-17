@@ -17,8 +17,9 @@ A generated app uses:
 - React Compiler
 - Tailwind CSS
 - shadcn/ui
-- Oxlint
-- Anti-slop Oxlint rules
+- Type-aware Oxlint with Cloudflare and Landmines
+- Six local anti-slop rules
+- Expanded audits with `pnpm lint:audit` and `pnpm lint:audit:app`
 - Oxfmt
 - Vitest
 - React Doctor
@@ -161,7 +162,7 @@ Use `mknext doctor --update` to update direct dependencies.
 
 `ci` runs these project-local tools in parallel:
 
-- Oxlint
+- Type-aware Oxlint
 - The Oxlint complexity check
 - Oxfmt
 - React Doctor

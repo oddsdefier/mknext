@@ -59,6 +59,7 @@ assert.equal(config.singleQuote, false);
 assert.equal(config.tabWidth, 4);
 NODE
     "$manager" run lint
+    "$manager" run lint:audit
     "$manager" run lint:complexity
     "$manager" run format
     if [[ "$manager" == pnpm ]]; then

@@ -115,7 +115,11 @@ The generated app does not use Prettier.
 ## Lint and format rules
 
 Oxlint is the only general linter.
-The local anti-slop plugin runs through Oxlint.
+`pnpm lint` uses `oxlint-tsgolint` for type checks.
+`@cloudflare/oxlint-config` supplies `quality/*` through `@nkzw/oxlint-config`.
+`@interfere/landmines` adds ten rules. The local plugin adds six.
+`pnpm lint:audit` loads `oxlint.audit.config.ts`.
+`pnpm lint:audit:app` limits that audit to application code.
 
 Oxfmt is the only formatter.
 It sorts Tailwind CSS v4 classes in markup and in `cn` and `cva` calls.
@@ -123,7 +127,7 @@ The create command formats the completed app before it exits.
 lint-staged runs Oxfmt on supported staged files.
 
 The main Oxlint config fails when complexity is above 20.
-The second Oxlint config reports a warning when complexity is above 15.
+`oxlint.complexity.config.ts` reports a warning when complexity is above 15.
 
 React Doctor runs its own React checks.
 Its high-complexity React rule uses the tool's built-in limit.
@@ -136,7 +140,7 @@ It supports the `local` and `github` targets.
 
 For `local`, it starts these checks in parallel:
 
-1. `oxlint .`
+1. `oxlint --type-aware`
 2. `oxlint -c oxlint.complexity.config.ts .`
 3. `oxfmt --check .`
 4. `react-doctor --no-score --blocking error`
@@ -163,7 +167,8 @@ It does not require an `.mknext` marker.
 `mknext migrate` provides the same behavior.
 `--dry-run` previews migration without changes or installation.
 
-Migration installs pinned Oxlint, Oxfmt, and the anti-slop plugin.
+Migration installs pinned Oxlint, oxlint-tsgolint, Cloudflare, Landmines, and Oxfmt.
+New Oxlint configurations include local rules and expanded audits.
 It preserves npm/pnpm selection and existing package-manager lockfiles.
 It removes ESLint/Prettier packages and root configuration files.
 It updates common lint/format scripts and inline lint-staged commands.

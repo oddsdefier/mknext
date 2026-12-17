@@ -43,13 +43,15 @@ assert.equal(cn('p-2', false && 'hidden', ['p-4']), 'p-4');
 NODE
 pnpm audit
 node -e "const p=require('./package.json'); if (p.dependencies?.shadcn || p.devDependencies?.shadcn) process.exit(1)"
+pnpm typecheck
 pnpm lint
+pnpm lint:audit
+pnpm lint:audit:app
 pnpm lint:complexity
 pnpm format
 pnpm run doctor
 pnpm knip
 pnpm test:run
-pnpm typecheck
 pnpm build
 
 printf 'PASS: real scaffold and sync pass generated quality checks\n'

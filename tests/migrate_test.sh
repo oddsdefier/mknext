@@ -41,12 +41,17 @@ const pins = Object.fromEntries((await readFile(path.join(root, 'versions.env'),
 assert.equal(data.dependencies.next, '16.4.1');
 assert.equal(data.dependencies.react, '19.3.1');
 assert.equal(data.scripts.dev, 'next dev');
-assert.equal(data.scripts.lint, 'oxlint .');
+assert.equal(data.scripts.lint, 'oxlint --type-aware');
+assert.equal(data.scripts['lint:audit'], 'oxlint --type-aware -c oxlint.audit.config.ts');
+assert.ok(data.scripts['lint:audit:app'].includes('--ignore-pattern'));
 assert.equal(data.scripts['lint:fix'], 'oxlint --fix .');
 assert.equal(data.scripts.format, 'oxfmt --check .');
 assert.equal(data.scripts.check, 'oxlint . && node verify.js');
 assert.deepEqual(data['lint-staged']['*.ts'], ['oxlint --fix', 'oxfmt --write']);
 assert.equal(data.devDependencies.oxlint, pins.OXlint_VERSION);
+assert.equal(data.devDependencies['oxlint-tsgolint'], pins.OXlint_TSGOLINT_VERSION);
+assert.equal(data.devDependencies['@cloudflare/oxlint-config'], pins.CLOUDFLARE_OXLINT_CONFIG_VERSION);
+assert.equal(data.devDependencies['@interfere/landmines'], pins.LANDMINES_VERSION);
 assert.equal(data.devDependencies['@oxlint/plugins'], pins.OXlint_PLUGINS_VERSION);
 assert.equal(data.devDependencies.oxfmt, pins.OXFMT_VERSION);
 for (const group of ['dependencies', 'devDependencies']) {
@@ -64,6 +69,7 @@ assert.equal(formatter.semi, false);
 assert.equal(formatter.tabWidth, 4);
 NODE
 [[ -f "$test_dir/app/oxlint.config.ts" ]]
+[[ -f "$test_dir/app/oxlint.audit.config.ts" ]]
 [[ -f "$test_dir/app/tools/oxlint/anti-slop/index.ts" ]]
 [[ ! -e "$test_dir/app/eslint.config.mjs" ]]
 [[ ! -e "$test_dir/app/.prettierrc.json" ]]
@@ -104,6 +110,7 @@ printf '{"semi":false}\n' >"$test_dir/format-failure/.prettierrc.json"
 cmp -s "$test_dir/package.before.json" "$test_dir/format-failure/package.json"
 [[ -f "$test_dir/format-failure/.prettierrc.json" ]]
 [[ ! -e "$test_dir/format-failure/.oxfmtrc.json" ]]
+[[ ! -e "$test_dir/format-failure/oxlint.audit.config.ts" ]]
 
 mkdir "$test_dir/custom"
 cp "$test_dir/package.before.json" "$test_dir/custom/package.json"
@@ -118,6 +125,17 @@ cp "$test_dir/custom/.oxfmtrc.json" "$test_dir/oxfmt.before.json"
 cmp -s "$test_dir/oxlint.before.json" "$test_dir/custom/.oxlintrc.json"
 cmp -s "$test_dir/oxfmt.before.json" "$test_dir/custom/.oxfmtrc.json"
 [[ ! -e "$test_dir/custom/oxlint.config.ts" ]]
+[[ ! -e "$test_dir/custom/oxlint.audit.config.ts" ]]
+node --input-type=module - "$test_dir/custom/package.json" <<'NODE'
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+const custom = JSON.parse(await readFile(process.argv[2], 'utf8'));
+assert.equal(custom.scripts.lint, 'oxlint .');
+assert.equal(custom.scripts['lint:audit'], undefined);
+for (const name of ['@cloudflare/oxlint-config', '@interfere/landmines', 'oxlint-tsgolint']) {
+  assert.equal(custom.devDependencies[name], undefined, `unexpected ${name}`);
+}
+NODE
 
 mkdir "$test_dir/linked"
 ln -s "$test_dir/package.before.json" "$test_dir/linked/package.json"

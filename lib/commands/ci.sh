@@ -43,8 +43,8 @@ run_ci() {
     log_step "Running $MKNEXT_CONFIG_CI CI checks in parallel..."
   fi
 
-  start_ci_job lint "$project_bin/oxlint" .
-  start_ci_job complexity "$project_bin/oxlint" -c oxlint.complexity.config.ts .
+  PATH="$project_bin:$PATH" start_ci_job lint "$project_bin/oxlint" --type-aware
+  PATH="$project_bin:$PATH" start_ci_job complexity "$project_bin/oxlint" -c oxlint.complexity.config.ts .
   start_ci_job format "$project_bin/oxfmt" --check .
   start_ci_job react-doctor "$project_bin/react-doctor" --no-score --blocking error
   start_ci_job knip "$project_bin/knip"

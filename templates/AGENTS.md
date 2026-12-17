@@ -35,6 +35,9 @@
 
 ## Validation
 
+- Run `pnpm run lint:audit` for expanded checks.
+- Run `pnpm run lint:audit:app` for application code.
+- Never run raw `oxlint -W all` or `oxlint -W nursery`.
 - Run the narrowest useful checks first.
 - Run broader checks for risky changes.
 - Run all relevant tests before completion.

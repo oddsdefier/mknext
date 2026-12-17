@@ -31,6 +31,14 @@ const gitignore = await readFile(path.join(appDirectory, '.gitignore'), 'utf8');
 const agents = await readFile(path.join(appDirectory, 'AGENTS.md'), 'utf8');
 const context = await readFile(path.join(appDirectory, 'CONTEXT.md'), 'utf8');
 
+if (packageData.scripts.lint !== 'oxlint --type-aware') throw new Error('missing type-aware lint');
+for (const name of ['lint:audit', 'lint:audit:app']) {
+  if (!packageData.scripts[name]?.startsWith('oxlint --type-aware -c oxlint.audit.config.ts')) throw new Error(name);
+}
+await readFile(path.join(appDirectory, 'oxlint.audit.config.ts'));
+for (const name of ['oxlint', '@oxlint/plugins', 'oxlint-tsgolint', '@cloudflare/oxlint-config', '@interfere/landmines']) {
+  if (!packageData.devDependencies[name]) throw new Error(`Missing ${name}`);
+}
 if (packageData.scripts.typecheck !== 'next typegen && tsc --noEmit') {
   throw new Error('typecheck does not generate Next.js types');
 }
@@ -40,7 +48,7 @@ for (const dependencyGroup of [packageData.dependencies, packageData.devDependen
     if (/^[~^*]/.test(version)) throw new Error(`${dependency} has a floating version`);
   }
 }
-if (packageData.engines?.node !== '>=22') throw new Error('generated app does not declare Node.js support');
+if (packageData.engines?.node !== '^22.18.0 || >=24.0.0') throw new Error('generated app does not declare Node.js support');
 if (tsconfig.compilerOptions.allowImportingTsExtensions !== true) {
   throw new Error('TypeScript does not allow tool source imports');
 }

@@ -29,6 +29,7 @@ PATH="$root_dir/tests/fakes:$PATH" \
 
 (
   cd "$test_dir/app"
+  printf "old audit\n" >oxlint.audit.config.ts
   printf 'custom config\n' >next.config.ts
   printf '{"custom":"typescript"}\n' >tsconfig.json
   printf 'export const customUtility = true;\n' >lib/utils.ts
@@ -38,17 +39,58 @@ PATH="$root_dir/tests/fakes:$PATH" \
 import { readFile, writeFile } from 'node:fs/promises';
 const packageData = JSON.parse(await readFile('package.json', 'utf8'));
 packageData.scripts.custom = 'node custom.mjs';
+packageData.scripts.lint = 'oxlint .';
+delete packageData.scripts['lint:audit'];
+delete packageData.scripts['lint:audit:app'];
 await writeFile('package.json', `${JSON.stringify(packageData, null, 2)}\n`);
 NODE
   dry_output=$(PATH="$root_dir/tests/fakes:$PATH" "$root_dir/bin/mknext" sync --dry-run)
   rg -q 'vercel.json' <<<"$dry_output"
   PATH="$root_dir/tests/fakes:$PATH" "$root_dir/bin/mknext" sync --quiet
+  cmp "$root_dir/templates/oxlint.audit.config.ts" oxlint.audit.config.ts
+  grep -q "old audit" .mknext-sync-backups/*/oxlint.audit.config.ts
   rg -q '^custom config$' next.config.ts
   rg -q '"custom":"typescript"' tsconfig.json
   rg -q 'customUtility' lib/utils.ts
   rg -q '^custom-output/$' .gitignore
   rg -q '^  - apps/\*$' pnpm-workspace.yaml
-  node -e "const p=require('./package.json'); process.exit(p.scripts.custom === 'node custom.mjs' ? 0 : 1)"
+  node --input-type=module <<'NODE'
+import assert from 'node:assert/strict';
+import { readFile, writeFile } from 'node:fs/promises';
+const packageData = JSON.parse(await readFile('package.json', 'utf8'));
+assert.equal(packageData.scripts.custom, 'node custom.mjs');
+assert.equal(packageData.scripts.lint, 'oxlint --type-aware');
+assert.ok(packageData.scripts['lint:audit']?.startsWith('oxlint --type-aware -c oxlint.audit.config.ts'));
+assert.ok(packageData.scripts['lint:audit:app']?.startsWith('oxlint --type-aware -c oxlint.audit.config.ts'));
+packageData.scripts.lint = 'oxlint --deny-warnings .';
+delete packageData.scripts['lint:audit'];
+await writeFile('package.json', `${JSON.stringify(packageData, null, 2)}\n`);
+NODE
+  PATH="$root_dir/tests/fakes:$PATH" "$root_dir/bin/mknext" sync --quiet
+  node --input-type=module <<'NODE'
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+const packageData = JSON.parse(await readFile('package.json', 'utf8'));
+assert.equal(packageData.scripts.lint, 'oxlint --deny-warnings .');
+assert.equal(packageData.scripts.custom, 'node custom.mjs');
+assert.ok(packageData.scripts['lint:audit']?.startsWith('oxlint --type-aware -c oxlint.audit.config.ts'));
+NODE
+)
+
+# A failed install must leave the old lint stack usable.
+(
+  cd "$test_dir/app"
+  printf 'old lock\n' >pnpm-lock.yaml
+  printf 'old audit\n' >oxlint.audit.config.ts
+  node -e "const p=require('./package.json'); p.scripts.lint='oxlint .'; require('node:fs').writeFileSync('package.json', JSON.stringify(p))"
+  cp package.json "$test_dir/before-sync.json"
+  if MKNEXT_FAKE_PNPM_INSTALL_FAIL=1 PATH="$root_dir/tests/fakes:$PATH" "$root_dir/bin/mknext" sync --quiet; then
+    printf 'FAIL: sync accepted an installation failure\n' >&2
+    exit 1
+  fi
+  cmp "$test_dir/before-sync.json" package.json
+  grep -qx 'old lock' pnpm-lock.yaml
+  grep -qx 'old audit' oxlint.audit.config.ts
 )
 
 # Test 4: formatter errors fail sync
@@ -92,6 +134,7 @@ check_log="$test_dir/ci-github.log"
     "$root_dir/bin/mknext" ci --ci github --quiet
 )
 
+rg -q "^oxlint --type-aware$" "$check_log"
 rg -q '^pnpm run build$' "$check_log"
 
 # Test 7: sync rejects destinations that escape through symbolic links

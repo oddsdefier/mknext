@@ -138,6 +138,7 @@ NODE
   fi
 
   sync_copy_template oxlint.config.ts
+  sync_copy_template oxlint.audit.config.ts
   sync_copy_template .oxfmtrc.json
   sync_copy_template vitest.config.ts
   sync_copy_template doctor.config.ts
