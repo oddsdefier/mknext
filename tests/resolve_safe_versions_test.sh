@@ -31,7 +31,7 @@ fi
 node --input-type=module - "$root_dir" "$test_dir" <<'NODE'
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, symlink, writeFile } from 'node:fs/promises';
 import http from 'node:http';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -250,25 +250,42 @@ try {
   assert.ok(requests.every((r) => r.accept === 'application/json'));
   assert.ok(requests.some((r) => r.url === '/%40cloudflare%2Foxlint-config'));
 
+  // 3b. Numeric semver comparison (1.10.0 > 1.9.0, not lexicographic).
+  routes = new Map([
+    [
+      'knip',
+      makePackument('1.10.0', {
+        '1.9.0': { time: isoAgo(10 * DAY), meta: tp() },
+        '1.10.0': { time: isoAgo(5 * DAY), meta: tp() },
+      }),
+    ],
+  ]);
+  const numeric = await resolveSafeVersions({
+    vars: ['KNIP_VERSION'],
+    env: { ...baseEnv, KNIP_VERSION: '1.9.0' },
+    nowMs: now,
+  });
+  assert.deepEqual(numeric, { KNIP_VERSION: '1.10.0' });
+
   // 4. --existing-package raises minimum only when exact inside [floor, ceiling).
   const existingCases = path.join(testDir, 'existing-cases.json');
   await writeFile(
     existingCases,
     JSON.stringify({
       devDependencies: {
-        knip: '6.58.0', // exact in range (6.58.0 is deprecated below, 6.59.0 ok)
-        husky: '^9.2.0', // floating -> ignored
-        vitest: '6.0.0', // above ceiling -> ignored
+        knip: '6.58.0', // exact in range; immature 6.58.0 excludes 6.57.0 and falls back to floor 6.56.0
+        husky: '^9.2.0', // floating -> ignored (still picks mature 9.1.9)
+        vitest: '6.0.0', // above ceiling -> ignored (still picks mature 5.2.0)
       },
     }),
   );
   routes = new Map([
     [
       'knip',
-      makePackument('6.59.0', {
+      makePackument('6.58.0', {
         '6.56.0': { time: isoAgo(10 * DAY), meta: tp() },
-        '6.58.0': { time: isoAgo(6 * DAY), meta: tp() },
-        '6.59.0': { time: isoAgo(2 * HOUR), meta: tp() }, // immature
+        '6.57.0': { time: isoAgo(6 * DAY), meta: tp() },
+        '6.58.0': { time: isoAgo(2 * HOUR), meta: tp() }, // immature
       }),
     ],
     [
@@ -288,6 +305,12 @@ try {
       }),
     ],
   ]);
+  const withoutExisting = await resolveSafeVersions({
+    vars: ['KNIP_VERSION'],
+    env: { ...baseEnv, KNIP_VERSION: '6.56.0' },
+    nowMs: now,
+  });
+  assert.deepEqual(withoutExisting, { KNIP_VERSION: '6.57.0' });
   const keptExisting = await resolveSafeVersions({
     vars: ['KNIP_VERSION', 'HUSKY_VERSION', 'VITEST_VERSION'],
     env: { ...baseEnv, KNIP_VERSION: '6.56.0', HUSKY_VERSION: '9.1.7', VITEST_VERSION: '5.1.2' },
@@ -295,7 +318,7 @@ try {
     nowMs: now,
   });
   assert.deepEqual(keptExisting, {
-    KNIP_VERSION: '6.58.0',
+    KNIP_VERSION: '6.56.0',
     HUSKY_VERSION: '9.1.9',
     VITEST_VERSION: '5.2.0',
   });
@@ -364,6 +387,54 @@ try {
     CNFAST_VERSION: '0.2.3',
     KNIP_VERSION: '6.56.0',
   });
+
+  // 5b. Blank YAML numerics keep defaults (never fail open to 0), explicit 0 works,
+  // and indented non-list keys exit minimumReleaseAgeExclude.
+  routes = new Map([
+    [
+      'knip',
+      makePackument('6.57.0', {
+        '6.56.0': { time: isoAgo(10 * DAY), meta: tp() },
+        '6.57.0': { time: isoAgo(2 * HOUR), meta: tp() }, // immature
+      }),
+    ],
+    [
+      'husky',
+      makePackument('9.1.8', {
+        '9.1.7': { time: isoAgo(45 * DAY), meta: att() },
+        '9.1.8': { time: isoAgo(35 * DAY), meta: plain() }, // allowed under default 30d window
+      }),
+    ],
+  ]);
+  for (const [label, body] of [
+    ['blank', 'minimumReleaseAge:\ntrustPolicyIgnoreAfter:\n'],
+    ['comment', 'minimumReleaseAge: # blank\ntrustPolicyIgnoreAfter: # blank\n'],
+    ['single-quoted-empty', "minimumReleaseAge: ''\ntrustPolicyIgnoreAfter: ''\n"],
+    ['double-quoted-empty', 'minimumReleaseAge: ""\ntrustPolicyIgnoreAfter: ""\n'],
+    [
+      'nested-key',
+      'minimumReleaseAge: 4320\nminimumReleaseAgeExclude:\n  nested:\n    - knip@6.57.0\n',
+    ],
+  ]) {
+    const ws = path.join(testDir, `ws-${label}.yaml`);
+    await writeFile(ws, body);
+    const out = await resolveSafeVersions({
+      vars: ['KNIP_VERSION', 'HUSKY_VERSION'],
+      env: { ...baseEnv, KNIP_VERSION: '6.56.0', HUSKY_VERSION: '9.1.7' },
+      workspacePath: ws,
+      nowMs: now,
+    });
+    assert.deepEqual(out, { KNIP_VERSION: '6.56.0', HUSKY_VERSION: '9.1.8' }, label);
+  }
+  const zeroAgeWs = path.join(testDir, 'ws-zero-age.yaml');
+  await writeFile(zeroAgeWs, 'minimumReleaseAge: 0\n');
+  const zeroAge = await resolveSafeVersions({
+    vars: ['KNIP_VERSION'],
+    env: { ...baseEnv, KNIP_VERSION: '6.56.0' },
+    workspacePath: zeroAgeWs,
+    nowMs: now,
+  });
+  assert.deepEqual(zeroAge, { KNIP_VERSION: '6.57.0' });
 
   // 6. Trust policy: 2 > 1 > 0, trustPolicyIgnoreAfter window, and <= 0 always-enforce.
   routes = new Map([
@@ -576,6 +647,33 @@ try {
   });
   assert.equal(jsonRun.status, 0, jsonRun.stderr);
   assert.deepEqual(JSON.parse(jsonRun.stdout), { KNIP_VERSION: '6.57.1' });
+
+  const resolverLink = path.join(testDir, 'resolver-link.mjs');
+  await symlink(resolverPath, resolverLink);
+  const symlinkRun = await runAsync(
+    process.execPath,
+    ['--preserve-symlinks-main', resolverLink, '--format', 'shell', 'KNIP_VERSION'],
+    { env: { ...process.env, npm_config_registry: registry, KNIP_VERSION: '6.56.0' } },
+  );
+  assert.equal(symlinkRun.status, 0, symlinkRun.stderr);
+  assert.match(symlinkRun.stdout.trim(), /^export KNIP_VERSION='6\.57\.1'$/);
+
+  const emptyRoot = path.join(testDir, 'empty-resolver-root');
+  await mkdir(path.join(emptyRoot, 'lib'), { recursive: true });
+  await writeFile(path.join(emptyRoot, 'lib/resolve-safe-versions.mjs'), 'process.exit(0);\n');
+  const emptyShell = await runAsync(
+    'bash',
+    [
+      '-c',
+      'set -euo pipefail; ROOT_DIR="$1"; source "$2/lib/log.sh"; source "$2/lib/config.sh"; load_resolved_versions KNIP_VERSION',
+      '--',
+      emptyRoot,
+      rootDir,
+    ],
+    { env: { ...process.env, KNIP_VERSION: '6.56.0' } },
+  );
+  assert.notEqual(emptyShell.status, 0);
+  assert.match(emptyShell.stderr, /no version exports/);
 
   for (const [args, extraEnv] of [
     [['KNIP_VERSION'], { KNIP_VERSION: "6.56.0'; echo pwned #" }],

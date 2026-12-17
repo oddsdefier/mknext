@@ -76,7 +76,7 @@ MKNEXT_SYNC_VERSION_VARS=(
 MKNEXT_CREATE_VERSION_VARS=(SHADCN_VERSION "${MKNEXT_SYNC_VERSION_VARS[@]}")
 
 load_resolved_versions() {
-  local _rv_output _rv_line _rv_key _rv_val
+  local _rv_output _rv_line _rv_key _rv_val _rv_count=0
   local _rv_pattern="^export ([A-Za-z_][A-Za-z0-9_]*)='([0-9]+\.[0-9]+\.[0-9]+)'$"
 
   _rv_output=$(node "$ROOT_DIR/lib/resolve-safe-versions.mjs" --format shell "$@") || return 1
@@ -87,11 +87,16 @@ load_resolved_versions() {
       _rv_val=${BASH_REMATCH[2]}
       printf -v "$_rv_key" '%s' "$_rv_val"
       export "${_rv_key?}"
+      _rv_count=$((_rv_count + 1))
     else
       log_error "invalid resolved version output: $_rv_line"
       return 1
     fi
   done <<<"$_rv_output"
+  if ((_rv_count == 0)); then
+    log_error 'resolver produced no version exports'
+    return 1
+  fi
 }
 
 update_knip_schema() {
