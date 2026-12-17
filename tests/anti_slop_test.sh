@@ -47,7 +47,6 @@ set -o errexit
 }
 for rule in \
   'landmines-testing(no-test-doubles)' \
-  'anti-slop(no-module-mocking)' \
   'quality(no-conditional-empty-object-spread)' \
   'anti-slop(no-unknown-parameters)' \
   'anti-slop(no-utc-today-slice)' \
@@ -60,6 +59,10 @@ for rule in \
     exit 1
   }
 done
+if grep -Fq 'anti-slop(no-module-mocking)' <<<"$output"; then
+  printf 'FAIL: plain vi.mock duplicated anti-slop(no-module-mocking)\n%s\n' "$output" >&2
+  exit 1
+fi
 set +o errexit
 duplicate_output=$(cd "$root_dir" && node_modules/.bin/oxlint --config "$config" "$test_dir/duplicate.ts" 2>&1)
 duplicate_status=$?
@@ -79,6 +82,11 @@ import { vi } from 'vitest';
 
 const mocker = vi;
 mocker.mock('./service');
+vi.mock('./service', () => ({}));
+vi.mock('./service', { spy: false });
+const spyOptions = { spy: true } as const;
+vi.mock('./service', spyOptions);
+jest.mock('./service', { spy: true });
 TS
 
 set +o errexit
@@ -86,13 +94,50 @@ alias_output=$(cd "$root_dir" && node_modules/.bin/oxlint --config "$config" "$t
 alias_status=$?
 set -o errexit
 [[ $alias_status -ne 0 ]] || {
-  printf 'FAIL: aliased module mocking passed linting\n' >&2
+  printf 'FAIL: non-exempt module mocking passed linting\n' >&2
   exit 1
 }
-grep -Fq 'anti-slop(no-module-mocking)' <<<"$alias_output" || {
-  printf 'FAIL: aliased anti-slop(no-module-mocking) behavior was not reported\n%s\n' "$alias_output" >&2
+doubles_count=$(grep -c 'landmines-testing(no-test-doubles)' <<<"$alias_output")
+[[ $doubles_count -eq 5 ]] || {
+  printf 'FAIL: expected 5 landmines-testing(no-test-doubles) reports, got %s\n%s\n' "$doubles_count" "$alias_output" >&2
   exit 1
 }
+if grep -Fq 'anti-slop(no-module-mocking)' <<<"$alias_output"; then
+  printf 'FAIL: non-exempt module mocking duplicated anti-slop(no-module-mocking)\n%s\n' "$alias_output" >&2
+  exit 1
+fi
+
+cat >"$test_dir/spy-mock.ts" <<'TS'
+import * as vit from 'vitest';
+import { vi } from 'vitest';
+
+const mocker = vi;
+const { mock } = vi;
+vi.mock('./service', { spy: true });
+vi.doMock('./service', { 'spy': true });
+mocker.mock('./service', { spy: true });
+mock('./service', { spy: true });
+vit.vi.mock('./service', { spy: true });
+vi.mock.bind(vi, './service')({ spy: true });
+TS
+
+set +o errexit
+spy_output=$(cd "$root_dir" && node_modules/.bin/oxlint --config "$config" "$test_dir/spy-mock.ts" 2>&1)
+spy_status=$?
+set -o errexit
+[[ $spy_status -ne 0 ]] || {
+  printf 'FAIL: Vitest spy module mocking passed linting\n' >&2
+  exit 1
+}
+spy_count=$(grep -c 'anti-slop(no-module-mocking)' <<<"$spy_output")
+[[ $spy_count -eq 6 ]] || {
+  printf 'FAIL: expected 6 anti-slop(no-module-mocking) reports, got %s\n%s\n' "$spy_count" "$spy_output" >&2
+  exit 1
+}
+if grep -Fq 'landmines-testing(no-test-doubles)' <<<"$spy_output"; then
+  printf 'FAIL: Vitest spy module mocking duplicated landmines-testing(no-test-doubles)\n%s\n' "$spy_output" >&2
+  exit 1
+fi
 
 cat >"$test_dir/unknown-params.ts" <<'TS'
 export function bad(value: unknown) {
