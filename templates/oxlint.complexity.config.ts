@@ -1,9 +1,14 @@
-import baseConfig from './oxlint.config.ts';
+import type { OxlintConfig } from 'oxlint';
+
+import * as project from './oxlint.config.ts';
+
+const profiles: { default: OxlintConfig; complexityScope?: OxlintConfig } = project;
+const scope = profiles.complexityScope ?? profiles.default;
 
 const config = {
-  ...baseConfig,
+  ...scope,
   rules: {
-    ...baseConfig.rules,
+    ...scope.rules,
     'eslint/complexity': ['warn', { max: 15 }],
   },
 };

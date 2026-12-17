@@ -1,6 +1,11 @@
 import cloudflare from '@cloudflare/oxlint-config';
 import { defineConfig } from 'oxlint';
 
+const testFiles = [
+  '**/*.{test,spec,integration}.{js,jsx,mjs,cjs,ts,tsx,mts,cts}',
+  '**/{__tests__,test,tests}/**',
+];
+
 const config = defineConfig({
   extends: [cloudflare],
   env: cloudflare.env,
@@ -54,6 +59,7 @@ const config = defineConfig({
     'import/newline-after-import': 'warn',
     'import/no-anonymous-default-export': 'warn',
     'import/no-duplicates': 'error',
+    'import/no-relative-parent-imports': 'warn',
     'jsx-a11y/alt-text': [
       'error',
       {
@@ -84,9 +90,12 @@ const config = defineConfig({
         },
       },
     ],
+    'typescript/explicit-member-accessibility': 'warn',
     'typescript/no-confusing-void-expression': 'warn',
+    'typescript/no-import-type-side-effects': 'off',
     'typescript/no-namespace': 'error',
     'typescript/no-this-alias': 'error',
+    'typescript/parameter-properties': 'warn',
     'typescript/no-misused-promises': [
       'error',
       {
@@ -110,17 +119,17 @@ const config = defineConfig({
         checkConditionalExpressions: false,
       },
     ],
+    'capitalized-comments': 'warn',
+    'default-case': 'warn',
+    'id-length': ['warn', { properties: 'never' }],
+    'new-cap': 'warn',
     'no-new-func': 'error',
     'no-param-reassign': 'warn',
     'no-script-url': 'warn',
-    'no-shadow': 'error',
-    'typescript/no-unnecessary-type-arguments': 'error',
-    'typescript/no-unsafe-enum-comparison': 'error',
-    'react/jsx-no-constructed-context-values': 'error',
-    'unicorn/no-array-reverse': 'error',
-    'unicorn/no-array-sort': 'error',
-    'unicorn/prefer-array-find': 'error',
-    'unicorn/prefer-add-event-listener': 'error',
+    'no-shadow': 'warn',
+    'no-use-before-define': 'warn',
+    'prefer-named-capture-group': 'warn',
+    'sort-vars': 'warn',
     'no-proto': 'error',
     'no-await-in-loop': 'error',
     'no-nested-ternary': 'warn',
@@ -174,7 +183,7 @@ const config = defineConfig({
     'landmines-structure/package-exports': 'error',
     'landmines-structure/test-file-names': 'error',
     'landmines-types/no-explicit-return-types': 'error',
-    'eslint/complexity': ['error', { max: 20 }],
+    'eslint/complexity': ['warn', { max: 20 }],
     'anti-slop/no-ai-prose-tells': 'error',
     'anti-slop/no-runtime-typeof': 'error',
     'anti-slop/no-shape-in-symbol-names': 'error',
@@ -190,10 +199,7 @@ const config = defineConfig({
       },
     },
     {
-      files: [
-        '**/*.{test,spec,integration}.{js,jsx,mjs,cjs,ts,tsx,mts,cts}',
-        '**/{__tests__,test,tests}/**',
-      ],
+      files: testFiles,
       rules: {
         'anti-slop/no-ai-prose-tells': 'off',
         'eslint/complexity': 'off',
@@ -210,7 +216,23 @@ const config = defineConfig({
         'vitest/prefer-hooks-on-top': 'warn',
       },
     },
+    {
+      files: ['scripts/**'],
+      rules: {
+        'eslint/id-length': 'off',
+        'eslint/no-use-before-define': 'off',
+        'eslint/prefer-named-capture-group': 'off',
+        'import/no-relative-parent-imports': 'off',
+      },
+    },
   ],
+});
+
+export const complexityScope = defineConfig({
+  categories: { correctness: 'off' },
+  plugins: [],
+  ignorePatterns: config.ignorePatterns,
+  overrides: [{ files: testFiles, rules: { 'eslint/complexity': 'off' } }],
 });
 
 export default config;

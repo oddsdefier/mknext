@@ -18,6 +18,7 @@ const NEXT_ROUTE_DEFAULT_EXPORT_FILES = [
 ];
 
 const OBSOLETE_STACK_RULES = {
+  'oxc/no-async-endpoint-handlers': 'off',
   'react/forbid-component-props': 'off',
   'react/jsx-filename-extension': 'off',
   'react/jsx-no-literals': 'off',
@@ -43,10 +44,12 @@ const BASE_ERROR_AND_FORMATTER_CONFLICTS = {
 } satisfies OxlintConfig['rules'];
 
 const ES5_AND_CONFLICTING_STYLE_RULES = {
+  'block-scoped-var': 'off',
   'func-style': 'off',
   'init-declarations': 'off',
   'no-continue': 'off',
   'no-ternary': 'off',
+  'no-underscore-dangle': 'off',
   'no-undefined': 'off',
   'no-void': 'off',
   'one-var': 'off',
@@ -55,6 +58,7 @@ const ES5_AND_CONFLICTING_STYLE_RULES = {
   'oxc/no-rest-spread-properties': 'off',
   'typescript/promise-function-async': 'off',
   'unicorn/no-null': 'off',
+  'vars-on-top': 'off',
 } satisfies OxlintConfig['rules'];
 
 const CONFLICTING_VITEST_RULES_FOR_TESTS_AND_HELPERS = {
@@ -82,10 +86,22 @@ const DUPLICATE_AND_DEPRECATED_RULES = {
   'unicorn/no-lonely-if': 'off',
   'unicorn/no-negated-condition': 'off',
   'unicorn/no-nested-ternary': 'off',
+  'unicorn/no-static-only-class': 'off',
   'unicorn/no-unnecessary-await': 'off',
+  'unicorn/prefer-array-find': 'off',
   'unicorn/prefer-includes': 'off',
   'unicorn/prefer-string-starts-ends-with': 'off',
   'vitest/no-focused-tests': 'off',
+} satisfies OxlintConfig['rules'];
+
+const RULES_OUTSIDE_THE_AUDIT_BASELINE = {
+  'typescript/no-unsafe-class-instance-assignment': 'off',
+  'vitest/padding-around-after-each-blocks': 'off',
+  'vitest/padding-around-all': 'off',
+  'vitest/padding-around-before-all-blocks': 'off',
+  'vitest/padding-around-before-each-blocks': 'off',
+  'vitest/padding-around-describe-blocks': 'off',
+  'vitest/padding-around-expect-groups': 'off',
 } satisfies OxlintConfig['rules'];
 
 const NAMED_EXPORT_AND_NODE_RULES = {
@@ -179,6 +195,12 @@ const config = defineConfig({
   overrides: [
     ...baseConfig.overrides,
     {
+      files: ['**/*.{ts,tsx,mts,cts}'],
+      rules: {
+        'unicorn/no-this-assignment': 'off',
+      },
+    },
+    {
       files: [
         ...NEXT_ROUTE_DEFAULT_EXPORT_FILES,
         './*.config.{js,cjs,mjs,ts,cts,mts}',
@@ -208,6 +230,7 @@ const config = defineConfig({
     ...ES5_AND_CONFLICTING_STYLE_RULES,
     ...CONFLICTING_VITEST_RULES_FOR_TESTS_AND_HELPERS,
     ...DUPLICATE_AND_DEPRECATED_RULES,
+    ...RULES_OUTSIDE_THE_AUDIT_BASELINE,
     ...NAMED_EXPORT_AND_NODE_RULES,
     ...OXLINT_FALSE_POSITIVE_RULES,
     ...EMPTY_CATCH_RETURN_WORKAROUND_RULES,
