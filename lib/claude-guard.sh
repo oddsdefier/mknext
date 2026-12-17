@@ -85,6 +85,7 @@ verify_claude_guard() {
 
   [[ -x "$hooks_dir/block-production-env-read.sh" ]] || return 1
   [[ -x "$hooks_dir/validate-production-env-guard.sh" ]] || return 1
+  [[ -x "$hooks_dir/block-ai-pr-attribution.sh" ]] || return 1
   [[ -f "$settings_file" ]] || return 1
 node - "$settings_file" <<'NODE'
 const fs = require('node:fs');

@@ -14,6 +14,6 @@ We fix only the latest release.
 
 ## Scope
 
-The installer verifies a pinned commit and its SHA-256 checksum.
-Report any way to make mknext install source without verification.
+The remote installer clones the newest `v*` release tag (`vX.Y.Z`) over HTTPS with no pinned commit or SHA-256 checksum.
+Report any way to make mknext install an invalid tag or unexpected source.
 Report any way to bypass production environment guards.

@@ -171,17 +171,3 @@ ui_success_summary() {
   printf '%sGet started:%s\n' "$C_BOLD" "$C_RESET"
   printf '  %scd %s && pnpm dev%s\n\n' "$C_CYAN" "$name" "$C_RESET"
 }
-
-ui_doctor_report() {
-  local status=$1
-  shift
-  local checks=("$@")
-
-  init_colors
-  printf '\n%s%s▲ mknext doctor%s\n\n' "$C_BOLD" "$C_CYAN" "$C_RESET"
-  printf '%sChecks:%s\n' "$C_BOLD" "$C_RESET"
-  for check in "${checks[@]}"; do
-    printf '  %s %s\n' "$ICON_SUCCESS" "$check"
-  done
-  printf '\n'
-}

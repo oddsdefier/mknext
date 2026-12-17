@@ -123,7 +123,9 @@ create_shadcn_app() {
   copy_template_file lib/utils.ts
   create_root_metadata
   node "$ROOT_DIR/lib/update-package.mjs" "$MKNEXT_CREATE_TARGET" --package-manager-only
-  run_in_app pnpm dlx "shadcn@$SHADCN_VERSION" eject --yes
+  PNPM_CONFIG_MINIMUM_RELEASE_AGE=4320 \
+    PNPM_CONFIG_MINIMUM_RELEASE_AGE_STRICT=true \
+    run_in_app pnpm dlx "shadcn@$SHADCN_VERSION" eject --yes
 }
 
 create_root_metadata() {
