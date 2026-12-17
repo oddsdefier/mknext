@@ -238,6 +238,7 @@ It preserves custom code in `lib/utils.ts` and `src/lib/utils.ts`.
   The guard stays inactive until approval. `mknext audit` cannot check approval.
   Codex runs `PreToolUse` for shell commands only.
   The guard blocks commands, not file reads.
+- `mknext sync` and `mknext audit --setup-safe-install` also merge Ultracite's `PostToolUse` hook (`pnpm exec ultracite fix --hook`) for existing `.claude` (`Write|Edit`, in gitignored `.claude/settings.local.json`) and `.codex` (`apply_patch`, in `.codex/hooks.json`).
 
 It exits with code `0` when all security gates pass.
 It exits with code `1` when an issue is detected.
