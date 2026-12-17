@@ -32,7 +32,7 @@ sync_backup_file() {
     MKNEXT_SYNC_BACKUP_DIR=$(mktemp -d "$PWD/.mknext-sync-backups/sync-XXXXXX")
     : >"$MKNEXT_SYNC_BACKUP_DIR/.files"
   fi
-  if rg --fixed-strings --line-regexp --quiet -- "$file" "$MKNEXT_SYNC_BACKUP_DIR/.files"; then
+  if grep -Fxq -- "$file" "$MKNEXT_SYNC_BACKUP_DIR/.files"; then
     return 0
   fi
   if [[ -e "$file" ]]; then
