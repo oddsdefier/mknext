@@ -132,7 +132,30 @@ assert.equal(audit.rules['typescript/prefer-find'], 'warn');
 for (const profile of [base, audit]) {
   assert.equal(profile.rules['typescript/no-import-type-side-effects'], 'allow');
   assert.deepEqual(profile.rules['import/consistent-type-specifier-style'], ['deny', 'prefer-top-level']);
+  const tsOverride = profile.overrides.find(
+    override => override.files.includes('**/*.{ts,tsx,mts,cts}') && 'typescript/no-implied-eval' in override.rules,
+  );
+  assert.equal(profile.rules['no-implied-eval'], 'deny');
+  assert.equal(profile.rules['prefer-promise-reject-errors'], 'deny');
+  assert.equal(tsOverride?.rules['no-implied-eval'], 'allow');
+  assert.equal(tsOverride?.rules['prefer-promise-reject-errors'], 'allow');
+  assert.equal(tsOverride?.rules['typescript/no-implied-eval'], 'deny');
+  assert.equal(tsOverride?.rules['typescript/prefer-promise-reject-errors'], 'deny');
 }
+assert.deepEqual(base.rules['jsx_a11y/alt-text'], ['deny', { img: ['Image'] }]);
+assert.equal(base.rules['typescript/prefer-namespace-keyword'], 'allow');
+assert.equal(audit.rules['typescript/no-implied-eval'], 'allow');
+assert.equal(audit.rules['typescript/prefer-promise-reject-errors'], 'allow');
+assert.deepEqual(
+  Object.entries(audit.rules).filter(([name, value]) => name.startsWith('vitest/') && value !== 'allow'),
+  [],
+);
+const auditTestOverride = audit.overrides.find(
+  override => JSON.stringify(override.files) === JSON.stringify(testScope(base)) && 'vitest/expect-expect' in override.rules,
+);
+assert.equal(auditTestOverride?.rules['vitest/expect-expect'], 'warn');
+assert.deepEqual(auditTestOverride?.rules['vitest/valid-expect'], ['warn', { maxArgs: 2 }]);
+assert.equal(audit.rules['nextjs/no-page-custom-font'], 'allow');
 NODE
 
 cmp -s "$root_dir/templates/.gitignore" "$test_dir/app/.gitignore"

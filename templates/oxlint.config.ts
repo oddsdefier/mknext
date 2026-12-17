@@ -15,6 +15,8 @@ const config = defineConfig({
     '.next/**',
     'out/**',
     'build/**',
+    'coverage/**',
+    '.vercel/**',
     '.react-doctor/**',
     '.mknext-sync-backups/**',
     '.mknext-migrate-backups/**',
@@ -42,6 +44,17 @@ const config = defineConfig({
     { name: 'landmines-structure', specifier: '@interfere/landmines/structure' },
     { name: 'landmines-types', specifier: '@interfere/landmines/types' },
   ],
+  settings: {
+    'jsx-a11y': {
+      components: {
+        Image: 'img',
+        Link: 'a',
+      },
+    },
+    react: {
+      linkComponents: [{ attribute: 'href', name: 'Link' }],
+    },
+  },
   rules: {
     'nextjs/google-font-display': 'warn',
     'nextjs/google-font-preconnect': 'warn',
@@ -60,13 +73,7 @@ const config = defineConfig({
     'import/no-anonymous-default-export': 'warn',
     'import/no-duplicates': 'error',
     'import/no-relative-parent-imports': 'warn',
-    'jsx-a11y/alt-text': [
-      'error',
-      {
-        elements: ['img'],
-        img: ['Image'],
-      },
-    ],
+    'jsx-a11y/alt-text': ['error', { img: ['Image'] }],
     'jsx-a11y/aria-props': 'warn',
     'jsx-a11y/aria-proptypes': 'warn',
     'jsx-a11y/aria-unsupported-elements': 'warn',
@@ -104,6 +111,7 @@ const config = defineConfig({
         },
       },
     ],
+    'typescript/prefer-namespace-keyword': 'off',
     'typescript/prefer-optional-chain': 'warn',
     'no-console': [
       'warn',
@@ -113,13 +121,14 @@ const config = defineConfig({
     ],
     'prefer-template': 'warn',
     'no-alert': 'warn',
-    'no-unmodified-loop-condition': [
+    'no-unmodified-loop-condition': 'warn',
+    'capitalized-comments': [
       'warn',
+      'always',
       {
-        checkConditionalExpressions: false,
+        ignorePattern: String.raw`^(?:v8|c8)\s+ignore\b|nosemgrep(?:\s|:|$)|webpack[A-Z]`,
       },
     ],
-    'capitalized-comments': 'warn',
     'default-case': 'warn',
     'id-length': ['warn', { properties: 'never' }],
     'new-cap': 'warn',
@@ -148,7 +157,6 @@ const config = defineConfig({
     'react/no-render-return-value': 'off',
     'react/no-string-refs': 'off',
     'react/no-unstable-nested-components': 'warn',
-    'react/react-in-jsx-scope': 'off',
     'react/require-render-return': 'off',
     'react/void-use-memo': 'warn',
     'unicorn/no-array-callback-reference': 'warn',
@@ -193,6 +201,15 @@ const config = defineConfig({
     'anti-slop/require-safety-comment-for-type-assertion': 'error',
   },
   overrides: [
+    {
+      files: ['**/*.{ts,tsx,mts,cts}'],
+      rules: {
+        'no-implied-eval': 'off',
+        'prefer-promise-reject-errors': 'off',
+        'typescript/no-implied-eval': 'error',
+        'typescript/prefer-promise-reject-errors': 'error',
+      },
+    },
     {
       files: ['**/*.{jsx,tsx}'],
       rules: {

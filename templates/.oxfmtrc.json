@@ -1,9 +1,15 @@
 {
   "ignorePatterns": [
     ".next/**",
+    "out/**",
+    "build/**",
+    "coverage/**",
+    ".vercel/**",
+    ".react-doctor/**",
     ".mknext-sync-backups/**",
     ".mknext-migrate-backups/**",
-    "tools/oxlint/anti-slop/**"
+    "tools/oxlint/anti-slop/**",
+    "next-env.d.ts"
   ],
   "printWidth": 100,
   "singleQuote": true,

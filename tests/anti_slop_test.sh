@@ -94,6 +94,34 @@ grep -Fq 'anti-slop(no-module-mocking)' <<<"$alias_output" || {
   exit 1
 }
 
+cat >"$test_dir/unknown-params.ts" <<'TS'
+export function bad(value: unknown) {
+  return value;
+}
+
+export function badFulfill() {
+  return Promise.resolve(1).then((value: unknown) => value);
+}
+
+export function badExtra() {
+  return Promise.resolve(1).catch((error: unknown, extra: unknown) => [error, extra]);
+}
+TS
+
+set +o errexit
+unknown_output=$(cd "$root_dir" && node_modules/.bin/oxlint --config "$config" "$test_dir/unknown-params.ts" 2>&1)
+unknown_status=$?
+set -o errexit
+[[ $unknown_status -ne 0 ]] || {
+  printf 'FAIL: disallowed unknown parameters passed linting\n' >&2
+  exit 1
+}
+unknown_count=$(grep -c 'anti-slop(no-unknown-parameters)' <<<"$unknown_output")
+[[ $unknown_count -eq 3 ]] || {
+  printf 'FAIL: expected 3 anti-slop(no-unknown-parameters) reports, got %s\n%s\n' "$unknown_count" "$unknown_output" >&2
+  exit 1
+}
+
 cat >"$test_dir/valid.ts" <<'TS'
 declare const source: string;
 // WARNING: SAFETY: The consumer accepts text or numbers.
@@ -105,5 +133,37 @@ export function parse(cause: unknown) {
 TS
 
 (cd "$root_dir" && node_modules/.bin/oxlint --config "$config" "$test_dir/valid.ts")
+
+mkdir -p "$test_dir/typed"
+cat >"$test_dir/typed/tsconfig.json" <<'JSON'
+{"compilerOptions":{"strict":true,"target":"ES2022","lib":["ES2022"]}}
+JSON
+cat >"$test_dir/typed/rejection.ts" <<'TS'
+function format(cause: unknown) {
+  return cause instanceof Error ? cause.message : String(cause);
+}
+
+export function handleCatch() {
+  return Promise.resolve(1).catch((error: unknown) => format(error));
+}
+
+export function handleThen() {
+  return Promise.resolve(1).then(
+    (value) => value,
+    (error: unknown) => format(error),
+  );
+}
+TS
+
+rejection_output=$(cd "$root_dir" && node_modules/.bin/oxlint --type-aware --tsconfig "$test_dir/typed/tsconfig.json" --config "$config" "$test_dir/typed/rejection.ts" 2>&1)
+for rule in \
+  'anti-slop(no-unknown-parameters)' \
+  'unicorn(catch-error-name)' \
+  'typescript(use-unknown-in-catch-callback-variable)'; do
+  if grep -Fq "$rule" <<<"$rejection_output"; then
+    printf 'FAIL: inline rejection handler triggered %s\n%s\n' "$rule" "$rejection_output" >&2
+    exit 1
+  fi
+done
 
 printf 'PASS: anti-slop rules enforce reviewed behavior\n'
