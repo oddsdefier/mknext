@@ -19,7 +19,7 @@ It then copies these parts from `templates/`:
 
 `lib/update-package.mjs` writes pinned dependencies and package scripts.
 `sync` refreshes mknext-owned templates in a generated app.
-`--migrate` uses `lib/migrate-package.mjs` instead of these templates.
+`--migrate` uses `lib/migrate-package.mjs` and copies missing lint and format configs from `templates/`.
 It replaces ESLint and Prettier settings in an existing app.
 It backs up changed files and keeps application source files.
 
@@ -34,16 +34,25 @@ mknext/
   install.sh
   bin/mknext
   lib/
+    class-utilities.mjs
+    claude-guard.sh
+    codex-guard.sh
     config.sh
     log.sh
+    merge-claude-settings.mjs
+    merge-codex-hooks.mjs
+    migrate-package.mjs
+    oxlint.mjs
     update-package.mjs
     commands/
-      create.sh
-      ci.sh
-      doctor.sh
-      update.sh
-      sync.sh
       audit.sh
+      ci.sh
+      create.sh
+      doctor.sh
+      migrate.sh
+      sync.sh
+      uninstall.sh
+      update.sh
   templates/
   tests/
   scripts/
@@ -97,7 +106,7 @@ A dry run does not call the step actions.
 
 The scaffold step runs the pinned shadcn version.
 It uses the Next.js template and configured preset.
-The command passes the active, non-blocking pnpm release-age settings to the scaffold install.
+The command passes the active, strict pnpm release-age settings to the scaffold install.
 It then removes the generated ESLint and Prettier packages and files.
 The base install runs again after mknext writes the pinned package manager and pnpm settings.
 
@@ -109,7 +118,7 @@ The final create step formats the completed app.
 
 The create path does not write `.npmrc`.
 It keeps the pnpm minimum release age active.
-It makes the check non-blocking when no mature pinned version exists.
+It enables strict checks (`minimumReleaseAgeStrict: true`) so installs fail when no mature version exists.
 It writes exact dependency versions into `package.json`.
 
 ## CI path
@@ -148,7 +157,7 @@ The update enforces the minimum release age and does not change its config.
 - The Git check detects tracked `.env*` files.
 - The audit checks `'use client'` files for server variables such as `DATABASE_URL` and secret keys.
 - The audit checks workflows for explicit permissions.
-- The audit checks the three-day release delay (`minimumReleaseAge: 4320`).
+- The audit checks the strict three-day release delay (`minimumReleaseAge: 4320` and `minimumReleaseAgeStrict: true`).
 - `--setup-safe-install` backs up shell configuration. It creates `.bashrc.mknext.bak` or `.zshrc.mknext.bak`. It adds Socket.dev wrappers (`@socketsecurity/cli`) to check package installs for malware.
 
 Missing pnpm or Gitleaks makes the audit fail.

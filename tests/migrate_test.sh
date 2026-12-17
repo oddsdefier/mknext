@@ -83,6 +83,17 @@ cp "$test_dir/app/package.json" "$test_dir/package.after.json"
 )
 cmp -s "$test_dir/package.after.json" "$test_dir/app/package.json"
 
+rm "$test_dir/app/oxlint.complexity.config.ts"
+missing_output=$(
+  cd "$test_dir/app"
+  PATH="$root_dir/tests/fakes:$PATH" "$root_dir/bin/mknext" migrate --quiet
+)
+if rg -q 'already migrated' <<<"$missing_output"; then
+  printf 'FAIL: migrate skipped creating missing oxlint.complexity.config.ts\n' >&2
+  exit 1
+fi
+cmp -s "$root_dir/templates/oxlint.complexity.config.ts" "$test_dir/app/oxlint.complexity.config.ts"
+
 mkdir "$test_dir/failure"
 cp "$test_dir/package.before.json" "$test_dir/failure/package.json"
 printf 'export default [];\n' >"$test_dir/failure/eslint.config.mjs"

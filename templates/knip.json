@@ -1,5 +1,5 @@
 {
-  "$schema": "https://unpkg.com/knip@6.34.0/schema.json",
+  "$schema": "https://unpkg.com/knip@6.56.0/schema.json",
   "ignoreIssues": {
     "oxlint.audit.config.ts": ["files"],
     "doctor.config.ts": ["files"],
