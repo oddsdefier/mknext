@@ -1,5 +1,5 @@
 minimumReleaseAge: 4320
-minimumReleaseAgeStrict: false
+minimumReleaseAgeStrict: true
 trustPolicy: no-downgrade
 trustPolicyIgnoreAfter: 43200
 

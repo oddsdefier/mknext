@@ -105,7 +105,7 @@ create_shadcn_app() {
   (
     cd "$(dirname "$MKNEXT_CREATE_TARGET")" || exit 1
     PNPM_CONFIG_MINIMUM_RELEASE_AGE=4320 \
-      PNPM_CONFIG_MINIMUM_RELEASE_AGE_STRICT=false \
+      PNPM_CONFIG_MINIMUM_RELEASE_AGE_STRICT=true \
       pnpm dlx "shadcn@$SHADCN_VERSION" init \
       --preset "$MKNEXT_CONFIG_PRESET" \
       --template next \
@@ -152,14 +152,14 @@ create_install_base_dependencies() {
 }
 
 create_minimum_release_config() {
-  log_info 'Minimum release age is active. Installs remain unblocked.'
+  log_info 'Minimum release age and strict checks are active.'
 }
 
 create_install_pinned_tools() {
   log_info '  → Installing pinned packages (React, Next.js, Oxlint, Oxfmt, Vitest, Knip)...'
   run_in_app pnpm add \
     "class-variance-authority@$CVA_VERSION" \
-    "cn@$CN_VERSION" \
+    "cnfast@$CNFAST_VERSION" \
     "next@$NEXT_VERSION" \
     "react@$REACT_VERSION" \
     "react-dom@$REACT_DOM_VERSION"

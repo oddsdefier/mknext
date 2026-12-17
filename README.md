@@ -34,7 +34,7 @@ A generated app uses:
 
 Generated apps do not use ESLint or Prettier.
 Oxfmt sorts Tailwind CSS classes in markup and class helper calls.
-The `cn` package merges conditional Tailwind CSS classes.
+The `cnfast` package merges conditional Tailwind CSS classes.
 React Grab is installed as a development tool.
 The pre-commit hook scans staged changes for secrets.
 
@@ -85,7 +85,14 @@ Synchronize mknext-owned configuration, workflows, and tool pins:
 mknext sync
 ```
 
-`sync` preserves application-owned files and custom package scripts.
+`sync` preserves custom package scripts and unrelated dependency ranges.
+It updates managed configuration and installs the pinned packages.
+It converts standard class helpers to `cnfast`.
+It preserves custom helpers and dependencies with other source references.
+It restores managed files after an update failure.
+An interrupted install can require dependency reinstallation.
+`sync` requires `.mknext` and supports pnpm projects only.
+Use `--migrate` for existing projects without that marker.
 
 ## Create an app
 
@@ -108,6 +115,10 @@ mknext my-app --preset PRESET_CODE --yes
 ```
 
 The longer `mknext create --name my-app --yes` form also works.
+Creation always uses the Next.js template.
+Guided mode asks for a preset in an interactive terminal.
+`--yes` and `--preset` skip that question.
+Autonomous mode uses the configured preset.
 
 The command stops if the target path already exists.
 
@@ -121,15 +132,19 @@ mknext --migrate
 ```
 
 Migration replaces ESLint and Prettier dependencies with pinned Oxlint/Oxfmt.
+It also converts standard `cn` helpers to `cnfast`.
+It checks `lib/utils.ts`, `src/lib/utils.ts`, and JavaScript equivalents.
+It keeps custom helpers and dependencies with other source references.
+It does not initialize shadcn or replace application configuration.
 It preserves npm/pnpm selection and updates common package scripts.
-It preserves source files, ignore files, and supply-chain settings.
+It preserves custom source, ignore files, and supply-chain settings.
 Oxfmt converts existing Prettier settings.
 Existing Oxlint and Oxfmt configurations stay unchanged.
 Backups keep replaced configs, package data, and lockfiles.
 Find them under `.mknext-migrate-backups/`.
 Migration restores project files after an installation failure.
 Review custom ESLint rules manually against the backed-up configuration.
-Migration does not automatically format or repair application code.
+Migration formats only managed configuration and converted helpers.
 
 ## Check an app
 

@@ -91,7 +91,7 @@ check_workflow_permissions() {
 check_supply_chain_delay() {
   [[ -f pnpm-workspace.yaml ]] || return 1
   grep -q -E '^minimumReleaseAge:[[:space:]]*4320([[:space:]]*#.*)?$' pnpm-workspace.yaml || return 1
-  grep -q -E '^minimumReleaseAgeStrict:[[:space:]]*false([[:space:]]*#.*)?$' pnpm-workspace.yaml || return 1
+  grep -q -E '^minimumReleaseAgeStrict:[[:space:]]*true([[:space:]]*#.*)?$' pnpm-workspace.yaml || return 1
 }
 
 check_trust_policy() {

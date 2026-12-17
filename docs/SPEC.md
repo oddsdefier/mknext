@@ -167,7 +167,8 @@ Migration installs pinned Oxlint, Oxfmt, and the anti-slop plugin.
 It preserves npm/pnpm selection and existing package-manager lockfiles.
 It removes ESLint/Prettier packages and root configuration files.
 It updates common lint/format scripts and inline lint-staged commands.
-It preserves unrelated scripts, application dependencies, source, and supply-chain settings.
+It preserves unrelated scripts and application dependencies.
+It preserves custom source and supply-chain settings.
 Existing successor configurations remain unchanged.
 Oxfmt converts existing Prettier configuration before its removal.
 Ignore files remain available to the successor tools.
@@ -178,7 +179,11 @@ They contain replaced manifests, lockfiles, and configuration files.
 Migration restores those files after an installation or conversion failure.
 Reinstall original dependencies if an interrupted installation changed `node_modules`.
 Migration rejects symbolic links in its managed paths.
-It never automatically formats application source.
+It converts standard class helpers to `cnfast`.
+It checks `lib/utils.ts`, `src/lib/utils.ts`, and JavaScript equivalents.
+It preserves custom helpers and dependencies with other source references.
+It formats converted helpers with the project formatter.
+It does not initialize shadcn or replace application configuration.
 
 ## Sync
 
@@ -186,9 +191,18 @@ It never automatically formats application source.
 It rewrites the `.mknext` marker from the resolved config values.
 It keeps replaced files in `.mknext-sync-backups/`.
 It supports `--dry-run` to preview changes without file modifications.
-It preserves application-owned files and custom package scripts.
+It preserves application source and custom package scripts.
+It preserves unrelated dependency ranges and custom staged-file commands.
+It converts standard class helpers to `cnfast`.
+It keeps custom helpers and dependencies with other source references.
+It installs pinned packages and updates the pnpm lockfile.
+It formats only managed configuration files.
+It restores managed files after an update failure.
+An interrupted install can require dependency reinstallation.
+It supports pnpm projects with a `.mknext` marker.
 It never replaces `next.config.ts` or `tsconfig.json`.
-It never replaces `.gitignore`, `pnpm-workspace.yaml`, or `lib/utils.ts`.
+It never replaces `.gitignore` or `pnpm-workspace.yaml`.
+It preserves custom code in `lib/utils.ts` and `src/lib/utils.ts`.
 
 ## Audit
 
@@ -255,12 +269,12 @@ Generated `package.json` dependency versions are exact.
 
 `mknext` does not write or change `.npmrc`.
 It writes `minimumReleaseAge: 4320` in `pnpm-workspace.yaml`.
-It writes `minimumReleaseAgeStrict: false` so a new pinned package does not stop the install.
+It writes `minimumReleaseAgeStrict: true` to enforce release-age checks during installs.
 It writes `trustPolicy: no-downgrade` so pnpm fails when a package loses publisher trust.
 It writes `trustPolicyIgnoreAfter: 43200` so old packages without trust evidence do not block installs.
 
 Generated apps use Changesets.
-They use `cn` instead of `clsx` and `tailwind-merge`.
+They use `cnfast` instead of `cn`, `clsx`, and `tailwind-merge`.
 They install React Grab as a dev dependency.
 The mknext source also uses Changesets.
 
@@ -310,6 +324,7 @@ The v1 build must meet these checks:
 15. A generated app audits dependencies in local and remote CI.
 16. A generated app has remote security, quality, and build checks.
 17. A generated app has a script that protects `main` with required checks and reviews.
-18. A generated app uses `cn` and has React Grab as a dev dependency.
+18. A generated app uses `cnfast`.
+    React Grab is a dev dependency.
 19. `mknext audit` verifies secrets, CVEs, env hygiene, client isolation, CI permissions, and supply chain rules, and supports `--setup-safe-install` with shell backups.
 20. A generated app blocks AI attribution marks in commit messages and pull request bodies.

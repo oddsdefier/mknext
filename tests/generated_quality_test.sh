@@ -64,16 +64,16 @@ if (oxfmtConfig.sortTailwindcss.stylesheet !== './app/globals.css') {
 if (JSON.stringify(oxfmtConfig.sortTailwindcss.functions) !== JSON.stringify(['cn', 'cva'])) {
   throw new Error('Oxfmt does not sort classes in project class helpers');
 }
-if (packageData.dependencies.cn !== '0.5.2') throw new Error('cn is not pinned');
-for (const dependency of ['clsx', 'tailwind-merge']) {
+if (packageData.dependencies.cnfast !== '0.2.0') throw new Error('cnfast is not pinned');
+for (const dependency of ['cn', 'clsx', 'tailwind-merge']) {
   if (dependency in packageData.dependencies || dependency in packageData.devDependencies) {
-    throw new Error(`${dependency} was not replaced by cn`);
+    throw new Error(`${dependency} was not replaced by cnfast`);
   }
 }
 if (packageData.devDependencies['react-grab'] !== '0.2.0') {
   throw new Error('React Grab is not a pinned dev dependency');
 }
-if (utils !== "export { cn } from 'cn';\n") throw new Error('the cn utility does not use the cn package');
+if (utils !== "export { cn } from 'cnfast';\n") throw new Error('the cn utility does not use cnfast');
 if (!knipConfig.ignoreBinaries.includes('mknext')) throw new Error('Knip config is missing');
 if (knipConfig.ignoreExportsUsedInFile !== true) {
   throw new Error('Knip reports shadcn variants that are used in their own files');
