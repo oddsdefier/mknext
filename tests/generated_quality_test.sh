@@ -20,7 +20,6 @@ import path from 'node:path';
 const appDirectory = process.argv[2];
 const packageData = JSON.parse(await readFile(path.join(appDirectory, 'package.json'), 'utf8'));
 const tsconfig = JSON.parse(await readFile(path.join(appDirectory, 'tsconfig.json'), 'utf8'));
-const complexityConfig = await readFile(path.join(appDirectory, 'oxlint.complexity.config.ts'), 'utf8');
 const doctorConfig = await readFile(path.join(appDirectory, 'doctor.config.ts'), 'utf8');
 const knipConfig = JSON.parse(await readFile(path.join(appDirectory, 'knip.json'), 'utf8'));
 const oxfmtConfig = JSON.parse(await readFile(path.join(appDirectory, '.oxfmtrc.json'), 'utf8'));
@@ -51,9 +50,6 @@ for (const dependencyGroup of [packageData.dependencies, packageData.devDependen
 if (packageData.engines?.node !== '^22.18.0 || >=24.0.0') throw new Error('generated app does not declare Node.js support');
 if (tsconfig.compilerOptions.allowImportingTsExtensions !== true) {
   throw new Error('TypeScript does not allow tool source imports');
-}
-if (!complexityConfig.includes("from './oxlint.config.ts'")) {
-  throw new Error('complexity config cannot load the base config');
 }
 if (!layout.includes('export const metadata')) {
   throw new Error('root layout has no metadata for search previews');
@@ -101,6 +97,41 @@ if (!context.includes('# Project context')) throw new Error('CONTEXT.md is missi
 if (gitignore.includes('/docs/**')) throw new Error('generated app ignores project documentation');
 if (page !== 'export default function Page() { return <main>Hello</main>; }\n') {
   throw new Error('generated app was not formatted');
+}
+NODE
+
+# Use the repository's pinned linter with the generated package scripts.
+ln -s "$root_dir/node_modules" "$test_dir/node_modules"
+(
+  cd "$test_dir/app"
+  node --run lint -- --print-config >"$test_dir/base.json"
+  node --run lint:complexity -- --print-config >"$test_dir/complexity.json"
+  node --run lint:audit -- --print-config >"$test_dir/audit.json"
+)
+node --input-type=module - "$test_dir" <<'NODE'
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+const readConfig = name => JSON.parse(readFileSync(process.argv[2] + '/' + name + '.json', 'utf8'));
+const base = readConfig('base');
+const audit = readConfig('audit');
+const complexity = readConfig('complexity');
+assert.deepEqual(Object.entries(complexity.rules).filter(([, value]) => value !== 'allow'), [
+  ['complexity', ['warn', { max: 15 }]],
+]);
+assert.deepEqual(complexity.ignorePatterns, base.ignorePatterns);
+const testScope = config => config.overrides.find(override => override.rules.complexity === 'allow')?.files;
+assert.ok(testScope(base));
+assert.deepEqual(testScope(complexity), testScope(base));
+assert.deepEqual(base.rules.complexity, ['warn', { max: 20 }]);
+assert.equal(base.rules['no-shadow'], 'warn');
+assert.equal(base.rules['import/no-relative-parent-imports'], 'warn');
+const scripts = base.overrides.find(override => override.files.includes('scripts/**'));
+assert.equal(scripts?.rules['import/no-relative-parent-imports'], 'allow');
+assert.equal(audit.rules['unicorn/prefer-array-find'], 'allow');
+assert.equal(audit.rules['typescript/prefer-find'], 'warn');
+for (const profile of [base, audit]) {
+  assert.equal(profile.rules['typescript/no-import-type-side-effects'], 'allow');
+  assert.deepEqual(profile.rules['import/consistent-type-specifier-style'], ['deny', 'prefer-top-level']);
 }
 NODE
 

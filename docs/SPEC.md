@@ -126,8 +126,9 @@ It sorts Tailwind CSS v4 classes in markup and in `cn` and `cva` calls.
 The create command formats the completed app before it exits.
 lint-staged runs Oxfmt on supported staged files.
 
-The main Oxlint config fails when complexity is above 20.
-`oxlint.complexity.config.ts` reports a warning when complexity is above 15.
+The main Oxlint config warns when complexity exceeds 20.
+Generated apps use `lint:complexity` to check only complexity above 15.
+Normal lint and the complexity report share file exclusions.
 
 React Doctor runs its own React checks.
 Its high-complexity React rule uses the tool's built-in limit.
