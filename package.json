@@ -5,7 +5,7 @@
   "type": "module",
   "packageManager": "pnpm@12.29.0",
   "engines": {
-    "node": "^22.18.0 || >=24.0.0"
+    "node": "^22.22.2 || >=24.15.0"
   },
   "scripts": {
     "test": "for test in tests/*_test.sh; do bash \"$test\" || exit 1; done",
@@ -16,10 +16,11 @@
   "devDependencies": {
     "@changesets/cli": "3.2.0",
     "@cloudflare/oxlint-config": "0.2.0",
-    "@interfere/landmines": "0.1.0",
+    "@interfere/landmines": "0.1.1",
     "@oxlint/plugins": "1.97.0",
     "oxlint": "1.97.0",
-    "oxlint-tsgolint": "7.0.2009"
+    "oxlint-tsgolint": "7.0.2009",
+    "ultracite": "8.3.2"
   },
   "license": "MIT"
 }

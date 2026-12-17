@@ -1,13 +1,112 @@
 import cloudflare from '@cloudflare/oxlint-config';
+import type { OxlintConfig } from 'oxlint';
 import { defineConfig } from 'oxlint';
+import core from 'ultracite/oxlint/core';
+import next from 'ultracite/oxlint/next';
+import react from 'ultracite/oxlint/react';
+import vitest from 'ultracite/oxlint/vitest';
 
 const testFiles = [
   '**/*.{test,spec,integration}.{js,jsx,mjs,cjs,ts,tsx,mts,cts}',
   '**/{__tests__,test,tests}/**',
 ];
 
+const typeTestFiles = ['**/*.{test-d,spec-d}.{js,jsx,mjs,cjs,ts,tsx,mts,cts}'];
+
+const noEmptyFunctionRule = [
+  'warn',
+  {
+    allow: ['arrowFunctions', 'functions', 'methods'],
+  },
+] satisfies NonNullable<OxlintConfig['rules']>['no-empty-function'];
+
+const curatedDisabledVitestRules = {
+  'vitest/consistent-test-filename': 'off',
+  'vitest/no-focused-tests': 'off',
+  'vitest/no-restricted-matchers': 'off',
+  'vitest/no-restricted-vi-methods': 'off',
+  'vitest/padding-around-after-all-blocks': 'off',
+  'vitest/padding-around-test-blocks': 'off',
+  'vitest/prefer-called-once': 'off',
+  'vitest/prefer-describe-function-title': 'off',
+  'vitest/prefer-import-in-mock': 'off',
+  'vitest/prefer-mock-promise-shorthand': 'off',
+  'vitest/prefer-mock-return-shorthand': 'off',
+  'vitest/prefer-to-be-falsy': 'off',
+  'vitest/prefer-to-be-truthy': 'off',
+  'vitest/warn-todo': 'off',
+} satisfies OxlintConfig['rules'];
+
+const curatedDisabledRules = {
+  'block-scoped-var': 'off',
+  'func-style': 'off',
+  'id-denylist': 'off',
+  'id-match': 'off',
+  'nextjs/no-document-import-in-page': 'off',
+  'nextjs/no-duplicate-head': 'off',
+  'nextjs/no-head-import-in-document': 'off',
+  'nextjs/no-page-custom-font': 'off',
+  'nextjs/no-script-component-in-head': 'off',
+  'nextjs/no-styled-jsx-in-document': 'off',
+  'nextjs/no-title-in-document-head': 'off',
+  'nextjs/no-typos': 'off',
+  'no-duplicate-imports': 'off',
+  'no-eq-null': 'off',
+  'no-implicit-globals': 'off',
+  'no-inline-comments': 'off',
+  'no-restricted-globals': 'off',
+  'no-restricted-imports': 'off',
+  'no-useless-return': 'off',
+  'no-void': 'off',
+  'node/exports-style': 'off',
+  'node/global-require': 'off',
+  'node/no-exports-assign': 'off',
+  'node/no-mixed-requires': 'off',
+  'node/no-new-require': 'off',
+  'one-var': 'off',
+  'oxc/no-async-endpoint-handlers': 'off',
+  'prefer-object-spread': 'off',
+  'react/exhaustive-effect-dependencies': 'off',
+  'react/forbid-dom-props': 'off',
+  'react/forbid-elements': 'off',
+  'react/hook-use-state': 'off',
+  'react/hooks': 'off',
+  'react/invariant': 'off',
+  'react/react-in-jsx-scope': 'off',
+  'react/todo': 'off',
+  'require-await': 'off',
+  'typescript/ban-tslint-comment': 'off',
+  'typescript/ban-types': 'off',
+  'typescript/consistent-return': 'off',
+  'typescript/no-empty-interface': 'off',
+  'typescript/no-implied-eval': 'off',
+  'typescript/no-invalid-void-type': 'off',
+  'typescript/no-restricted-types': 'off',
+  'typescript/no-unsafe-class-instance-assignment': 'off',
+  'typescript/non-nullable-type-assertion-style': 'off',
+  'typescript/only-throw-error': 'off',
+  'typescript/prefer-promise-reject-errors': 'off',
+  'typescript/prefer-return-this-type': 'off',
+  'typescript/prefer-ts-expect-error': 'off',
+  'typescript/promise-function-async': 'off',
+  'typescript/strict-void-return': 'off',
+  'unicorn/empty-brace-spaces': 'off',
+  'unicorn/no-anonymous-default-export': 'off',
+  'unicorn/no-instanceof-array': 'off',
+  'unicorn/no-instanceof-builtins': 'off',
+  'unicorn/no-lonely-if': 'off',
+  'unicorn/no-negated-condition': 'off',
+  'unicorn/no-static-only-class': 'off',
+  'unicorn/no-unnecessary-await': 'off',
+  'unicorn/prefer-array-find': 'off',
+  'unicorn/prefer-includes': 'off',
+  'unicorn/prefer-reflect-apply': 'off',
+  'unicorn/prefer-string-starts-ends-with': 'off',
+  'vars-on-top': 'off',
+} satisfies OxlintConfig['rules'];
+
 const config = defineConfig({
-  extends: [cloudflare],
+  extends: [core, react, next, vitest, cloudflare],
   env: cloudflare.env,
   plugins: [...(cloudflare.plugins ?? []), 'nextjs'],
   ignorePatterns: [
@@ -173,12 +272,7 @@ const config = defineConfig({
         IIFEs: true,
       },
     ],
-    'no-empty-function': [
-      'warn',
-      {
-        allow: ['arrowFunctions', 'functions', 'methods'],
-      },
-    ],
+    'no-empty-function': noEmptyFunctionRule,
     'no-constructor-return': 'error',
     'no-template-curly-in-string': 'warn',
     'landmines-testing/no-fixed-sleep': 'error',
@@ -199,6 +293,8 @@ const config = defineConfig({
     'anti-slop/no-unknown-parameters': 'error',
     'anti-slop/no-utc-today-slice': 'error',
     'anti-slop/require-safety-comment-for-type-assertion': 'error',
+    ...curatedDisabledRules,
+    ...curatedDisabledVitestRules,
   },
   overrides: [
     {
@@ -208,12 +304,22 @@ const config = defineConfig({
         'prefer-promise-reject-errors': 'off',
         'typescript/no-implied-eval': 'error',
         'typescript/prefer-promise-reject-errors': 'error',
+        'unicorn/new-for-builtins': 'off',
+        'unicorn/no-this-assignment': 'off',
       },
     },
     {
       files: ['**/*.{jsx,tsx}'],
       rules: {
         'react/function-component-definition': 'warn',
+      },
+    },
+    {
+      files: [...testFiles, ...typeTestFiles],
+      rules: {
+        ...curatedDisabledVitestRules,
+        'no-empty-function': noEmptyFunctionRule,
+        'vitest/valid-expect': ['error', { maxArgs: 2 }],
       },
     },
     {

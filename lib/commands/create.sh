@@ -187,6 +187,7 @@ create_install_pinned_tools() {
     "react-grab@$REACT_GRAB_VERSION" \
     "tailwindcss@$TAILWIND_VERSION" \
     "typescript@$TYPESCRIPT_VERSION" \
+    "ultracite@$ULTRACITE_VERSION" \
     "vitest@$VITEST_VERSION"
   node "$ROOT_DIR/lib/update-package.mjs" "$MKNEXT_CREATE_TARGET"
 }

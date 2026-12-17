@@ -116,12 +116,14 @@ The generated app does not use Prettier.
 
 Oxlint is the only general linter.
 `pnpm lint` uses `oxlint-tsgolint` for type checks.
+`oxlint.config.ts` extends Ultracite `8.3.2` (`core`, `react`, `next`, `vitest`) before `@cloudflare/oxlint-config` so Cloudflare and mknext options, severities, environment, and overrides stay intact.
+Ultracite adds `pnpm check` (`ultracite check`), `pnpm fix` (`ultracite fix`), and `pnpm lint:doctor` (`ultracite doctor`).
 `@cloudflare/oxlint-config` supplies `quality/*` through `@nkzw/oxlint-config`.
-`@interfere/landmines` adds ten rules. The local plugin adds seven.
+`@interfere/landmines` (`0.1.1`) adds ten rules. The local plugin adds seven.
 `pnpm lint:audit` loads `oxlint.audit.config.ts`.
 `pnpm lint:audit:app` limits that audit to application code.
 
-Oxfmt is the only formatter.
+Oxfmt is the only formatter, configured through `.oxfmtrc.json`.
 It sorts Tailwind CSS v4 classes in markup and in `cn` and `cva` calls.
 The create command formats the completed app before it exits.
 lint-staged runs Oxfmt on supported staged files.
@@ -170,7 +172,7 @@ It does not require an `.mknext` marker.
 `mknext migrate` provides the same behavior.
 `--dry-run` previews migration without changes or installation.
 
-Migration installs pinned Oxlint, oxlint-tsgolint, Cloudflare, Landmines, and Oxfmt.
+Migration installs pinned Oxlint, oxlint-tsgolint, Ultracite, Cloudflare, Landmines, and Oxfmt.
 New Oxlint configurations include local rules and expanded audits.
 It preserves npm/pnpm selection and existing package-manager lockfiles.
 It removes ESLint/Prettier packages and root configuration files.
@@ -254,7 +256,7 @@ Generated apps block AI attribution marks in commits and pull requests.
 
 `mknext doctor` checks:
 
-- Node.js on `PATH`, matching `^22.18.0 || >=24.0.0` (rejects Node 23)
+- Node.js on `PATH`, matching `^22.22.2 || >=24.15.0` (rejects Node 23)
 - pnpm on `PATH`
 - Gitleaks on `PATH`
 - The `.mknext` marker

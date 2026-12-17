@@ -200,7 +200,14 @@ export function handleThen() {
 }
 TS
 
+set +o errexit
 rejection_output=$(cd "$root_dir" && node_modules/.bin/oxlint --type-aware --tsconfig "$test_dir/typed/tsconfig.json" --config "$config" "$test_dir/typed/rejection.ts" 2>&1)
+rejection_status=$?
+set -o errexit
+if ! { [[ $rejection_status -eq 0 || $rejection_status -eq 1 ]] && grep -Fq 'Finished in' <<<"$rejection_output"; }; then
+  printf 'FAIL: oxlint failed to finish checking inline rejection handler\n%s\n' "$rejection_output" >&2
+  exit 1
+fi
 for rule in \
   'anti-slop(no-unknown-parameters)' \
   'unicorn(catch-error-name)' \

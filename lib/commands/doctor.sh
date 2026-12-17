@@ -15,13 +15,17 @@ run_doctor() {
     local node_version
     node_version=$(node --version 2>/dev/null || true)
     if ! node -e '
-      const [major, minor] = process.versions.node.split(".").map(Number);
-      const [minMajor, minMinor] = process.argv[1].split(".").map(Number);
-      process.exit(major >= 24 || (major === minMajor && minor >= minMinor) ? 0 : 1);
-    ' "$NODE_MIN_VERSION"; then
-      printf 'problem: Node.js %s (22.x) or 24+ is required\n' "$NODE_MIN_VERSION"
+      const match = /^v?(\d+)\.(\d+)\.(\d+)$/.exec((process.argv[2] ?? "").trim());
+      if (!match) process.exit(1);
+      const cur = match.slice(1).map(Number);
+      const min = process.argv[1].split(".").map(Number);
+      const gte = (a, b) => (a[0] !== b[0] ? a[0] > b[0] : a[1] !== b[1] ? a[1] > b[1] : a[2] >= b[2]);
+      const ok = cur[0] >= 25 || (cur[0] === 24 && gte(cur, [24, 15, 0])) || (cur[0] === min[0] && gte(cur, min));
+      process.exit(ok ? 0 : 1);
+    ' "$NODE_MIN_VERSION" "$node_version"; then
+      printf 'problem: Node.js ^%s or >=24.15.0 is required\n' "$NODE_MIN_VERSION"
       status=unhealthy
-      problems+=("Node.js $NODE_MIN_VERSION (22.x) or 24+ is required")
+      problems+=("Node.js ^$NODE_MIN_VERSION or >=24.15.0 is required")
     else
       checks+=("Node.js $node_version")
     fi

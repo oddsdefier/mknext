@@ -53,6 +53,7 @@ assert.equal(data.devDependencies['oxlint-tsgolint'], pins.OXlint_TSGOLINT_VERSI
 assert.equal(data.devDependencies['@cloudflare/oxlint-config'], pins.CLOUDFLARE_OXLINT_CONFIG_VERSION);
 assert.equal(data.devDependencies['@interfere/landmines'], pins.LANDMINES_VERSION);
 assert.equal(data.devDependencies['@oxlint/plugins'], pins.OXlint_PLUGINS_VERSION);
+assert.equal(data.devDependencies.ultracite, pins.ULTRACITE_VERSION);
 assert.equal(data.devDependencies.oxfmt, pins.OXFMT_VERSION);
 for (const group of ['dependencies', 'devDependencies']) {
   for (const name of Object.keys(data[group] ?? {})) {
@@ -143,7 +144,7 @@ import { readFile } from 'node:fs/promises';
 const custom = JSON.parse(await readFile(process.argv[2], 'utf8'));
 assert.equal(custom.scripts.lint, 'oxlint .');
 assert.equal(custom.scripts['lint:audit'], undefined);
-for (const name of ['@cloudflare/oxlint-config', '@interfere/landmines', 'oxlint-tsgolint']) {
+for (const name of ['@cloudflare/oxlint-config', '@interfere/landmines', 'oxlint-tsgolint', 'ultracite']) {
   assert.equal(custom.devDependencies[name], undefined, `unexpected ${name}`);
 }
 NODE

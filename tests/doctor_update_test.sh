@@ -65,4 +65,34 @@ rg -q '^status: unhealthy$' <<<"$failure_output"
 cmp -s "$test_dir/package.before-failure.json" "$test_dir/app/package.json"
 cmp -s "$test_dir/pnpm-workspace.before.yaml" "$test_dir/app/pnpm-workspace.yaml"
 
+real_node=$(command -v node)
+cat >"$test_dir/node" <<SH
+#!/usr/bin/env bash
+if [[ "\${1:-}" == '--version' && -n "\${MKNEXT_FAKE_NODE_VERSION:-}" ]]; then
+  printf '%s\n' "\$MKNEXT_FAKE_NODE_VERSION"
+  exit 0
+fi
+exec '$real_node' "\$@"
+SH
+chmod +x "$test_dir/node"
+
+for bad_node in v20.19.0 v22.22.1 v23.0.0 v24.0.0 v24.14.9; do
+  if (
+    cd "$test_dir/app"
+    MKNEXT_FAKE_NODE_VERSION="$bad_node" PATH="$test_dir:$root_dir/tests/fakes:$PATH" \
+      "$root_dir/bin/mknext" doctor --quiet >/dev/null 2>&1
+  ); then
+    printf 'FAIL: doctor accepted unsupported Node.js %s\n' "$bad_node" >&2
+    exit 1
+  fi
+done
+
+for good_node in v22.22.2 v22.23.0 v24.15.0 v25.0.0; do
+  (
+    cd "$test_dir/app"
+    MKNEXT_FAKE_NODE_VERSION="$good_node" PATH="$test_dir:$root_dir/tests/fakes:$PATH" \
+      "$root_dir/bin/mknext" doctor --quiet >/dev/null
+  )
+done
+
 printf 'PASS: doctor updates dependencies without changing release-age config\n'
