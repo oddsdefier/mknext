@@ -1,5 +1,17 @@
 minimumReleaseAge: 4320
 minimumReleaseAgeStrict: true
+# Temporary security-release exception for Next.js 16.5.2 (8 advisories in <=16.5.1, matures 2026-12-18T18:55Z).
+minimumReleaseAgeExclude:
+  - next@16.5.2
+  - '@next/env@16.5.2'
+  - '@next/swc-darwin-arm64@16.5.2'
+  - '@next/swc-darwin-x64@16.5.2'
+  - '@next/swc-linux-arm64-gnu@16.5.2'
+  - '@next/swc-linux-arm64-musl@16.5.2'
+  - '@next/swc-linux-x64-gnu@16.5.2'
+  - '@next/swc-linux-x64-musl@16.5.2'
+  - '@next/swc-win32-arm64-msvc@16.5.2'
+  - '@next/swc-win32-x64-msvc@16.5.2'
 trustPolicy: no-downgrade
 trustPolicyIgnoreAfter: 43200
 
