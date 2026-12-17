@@ -17,10 +17,11 @@ A generated app uses:
 - React Compiler
 - Tailwind CSS
 - shadcn/ui
-- Type-aware Oxlint with Cloudflare and Landmines
+- Type-aware Oxlint with Ultracite (`core`, `react`, `next`, `vitest`), Cloudflare, and Landmines
+- Combined `pnpm check`, `pnpm fix`, and `pnpm lint:doctor` scripts via Ultracite
 - Seven local anti-slop rules
 - Expanded audits with `pnpm lint:audit` and `pnpm lint:audit:app`
-- Oxfmt
+- Oxfmt (`.oxfmtrc.json`)
 - Vitest
 - React Doctor
 - React Grab
@@ -157,7 +158,7 @@ mknext ci
 mknext audit
 ```
 
-`doctor` checks the command, Node.js, pnpm, Gitleaks, the project marker, and config.
+`doctor` checks the command, Node.js (`^22.22.2 || >=24.15.0`), pnpm, Gitleaks, the project marker, and config.
 Use `mknext doctor --update` to update direct dependencies.
 
 `ci` runs these project-local tools in parallel:

@@ -34,32 +34,44 @@ for (const file of files) {
 }
 
 function lint(name) {
-  const output = execSync(`${scripts[name]} --format json ${files.join(' ')}`);
-  return JSON.parse(output).diagnostics;
+  try {
+    const output = execSync(`${scripts[name]} --format json ${files.join(' ')}`);
+    return JSON.parse(output).diagnostics;
+  } catch (error) {
+    if (error.status !== 1 || !error.stdout) throw error;
+    return JSON.parse(error.stdout).diagnostics;
+  }
 }
 
-function warnings(report, rule) {
+function diagnosticsBySeverity(report, rule, severity) {
   return report
-    .filter(({ code, severity }) => code === rule && severity === 'warning')
+    .filter(({ code, severity: level }) => code === rule && level === severity)
     .map(({ filename }) => filename)
     .sort();
 }
+
+const warnings = (report, rule) => diagnosticsBySeverity(report, rule, 'warning');
+const errors = (report, rule) => diagnosticsBySeverity(report, rule, 'error');
 
 const base = lint('lint');
 const audit = lint('lint:audit');
 const app = lint('lint:audit:app');
 for (const report of [base, audit, app]) {
   assert.deepEqual(warnings(report, 'unicorn(prefer-array-find)'), []);
+  assert.deepEqual(errors(report, 'unicorn(prefer-array-find)'), []);
   assert.deepEqual(warnings(report, 'react(function-component-definition)'), pages);
   assert.deepEqual(warnings(report, 'vitest(consistent-test-it)'), report === app ? [] : [testFile]);
+  assert.deepEqual(warnings(report, 'typescript(prefer-find)'), []);
 }
 assert.deepEqual(warnings(base, 'eslint(id-length)'), [testFile, moduleFile]);
-assert.deepEqual(warnings(base, 'typescript(prefer-find)'), []);
-assert.deepEqual(warnings(audit, 'typescript(prefer-find)'), [testFile, moduleFile, script]);
-assert.deepEqual(warnings(app, 'typescript(prefer-find)'), [moduleFile]);
+assert.deepEqual(errors(base, 'typescript(prefer-find)'), [testFile, moduleFile, script]);
+assert.deepEqual(errors(audit, 'typescript(prefer-find)'), [testFile, moduleFile, script]);
+assert.deepEqual(errors(app, 'typescript(prefer-find)'), [moduleFile]);
 assert.deepEqual(warnings(audit, 'import(no-default-export)'), [testFile, moduleFile, script]);
-for (const rule of ['vitest(require-hook)', 'vitest(require-top-level-describe)']) {
-  assert.deepEqual(warnings(base, rule), []);
-  assert.deepEqual(warnings(audit, rule), [testFile]);
-  assert.deepEqual(warnings(app, rule), []);
-}
+assert.deepEqual(warnings(base, 'vitest(require-hook)'), []);
+assert.deepEqual(errors(base, 'vitest(require-hook)'), []);
+assert.deepEqual(warnings(audit, 'vitest(require-hook)'), [testFile]);
+assert.deepEqual(warnings(app, 'vitest(require-hook)'), []);
+assert.deepEqual(errors(base, 'vitest(require-top-level-describe)'), [testFile]);
+assert.deepEqual(errors(audit, 'vitest(require-top-level-describe)'), [testFile]);
+assert.deepEqual(errors(app, 'vitest(require-top-level-describe)'), []);

@@ -45,6 +45,8 @@ pnpm audit
 node -e "const p=require('./package.json'); if (p.dependencies?.shadcn || p.devDependencies?.shadcn) process.exit(1)"
 pnpm typecheck
 pnpm lint
+pnpm check
+pnpm lint:doctor
 pnpm lint:audit
 pnpm lint:audit:app
 pnpm lint:complexity

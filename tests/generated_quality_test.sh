@@ -31,11 +31,14 @@ const agents = await readFile(path.join(appDirectory, 'AGENTS.md'), 'utf8');
 const context = await readFile(path.join(appDirectory, 'CONTEXT.md'), 'utf8');
 
 if (packageData.scripts.lint !== 'oxlint --type-aware') throw new Error('missing type-aware lint');
+if (packageData.scripts.check !== 'ultracite check') throw new Error('missing ultracite check script');
+if (packageData.scripts.fix !== 'ultracite fix') throw new Error('missing ultracite fix script');
+if (packageData.scripts['lint:doctor'] !== 'ultracite doctor') throw new Error('missing ultracite doctor script');
 for (const name of ['lint:audit', 'lint:audit:app']) {
   if (!packageData.scripts[name]?.startsWith('oxlint --type-aware -c oxlint.audit.config.ts')) throw new Error(name);
 }
 await readFile(path.join(appDirectory, 'oxlint.audit.config.ts'));
-for (const name of ['oxlint', '@oxlint/plugins', 'oxlint-tsgolint', '@cloudflare/oxlint-config', '@interfere/landmines']) {
+for (const name of ['oxlint', '@oxlint/plugins', 'oxlint-tsgolint', '@cloudflare/oxlint-config', '@interfere/landmines', 'ultracite']) {
   if (!packageData.devDependencies[name]) throw new Error(`Missing ${name}`);
 }
 if (packageData.scripts.typecheck !== 'next typegen && tsc --noEmit') {
@@ -47,7 +50,7 @@ for (const dependencyGroup of [packageData.dependencies, packageData.devDependen
     if (/^[~^*]/.test(version)) throw new Error(`${dependency} has a floating version`);
   }
 }
-if (packageData.engines?.node !== '^22.18.0 || >=24.0.0') throw new Error('generated app does not declare Node.js support');
+if (packageData.engines?.node !== '^22.22.2 || >=24.15.0') throw new Error('generated app does not declare Node.js support');
 if (tsconfig.compilerOptions.allowImportingTsExtensions !== true) {
   throw new Error('TypeScript does not allow tool source imports');
 }
@@ -127,9 +130,24 @@ assert.equal(base.rules['no-shadow'], 'warn');
 assert.equal(base.rules['import/no-relative-parent-imports'], 'warn');
 const scripts = base.overrides.find(override => override.files.includes('scripts/**'));
 assert.equal(scripts?.rules['import/no-relative-parent-imports'], 'allow');
+assert.equal(base.rules['unicorn/prefer-array-find'], 'allow');
 assert.equal(audit.rules['unicorn/prefer-array-find'], 'allow');
-assert.equal(audit.rules['typescript/prefer-find'], 'warn');
+assert.equal(base.rules['typescript/prefer-find'], 'deny');
+assert.equal(audit.rules['typescript/prefer-find'], 'deny');
+assert.deepEqual(base.rules['typescript/array-type'], ['deny', { default: 'generic' }]);
+assert.deepEqual(base.rules['no-warning-comments'], ['deny', { terms: ['@nocommit'] }]);
+assert.equal(base.rules['unicorn/new-for-builtins'], 'deny');
+assert.equal(base.rules['unicorn/no-this-assignment'], 'deny');
+assert.equal(base.rules['nextjs/no-page-custom-font'], 'allow');
+assert.equal(base.rules['node/global-require'], 'allow');
+assert.equal(audit.rules['max-depth'], 'warn');
+assert.equal(audit.rules['jsx_a11y/no-autofocus'], 'warn');
+assert.equal(audit.rules['import/no-commonjs'], 'warn');
+assert.deepEqual(audit.rules['unicorn/no-useless-undefined'], ['deny', { checkArguments: false }]);
 for (const profile of [base, audit]) {
+  assert.equal(profile.options.typeAware, true);
+  assert.equal(profile.options.reportUnusedDisableDirectives, 'deny');
+  assert.equal(profile.rules['react/react-in-jsx-scope'], 'allow');
   assert.equal(profile.rules['typescript/no-import-type-side-effects'], 'allow');
   assert.deepEqual(profile.rules['import/consistent-type-specifier-style'], ['deny', 'prefer-top-level']);
   const tsOverride = profile.overrides.find(
@@ -137,24 +155,41 @@ for (const profile of [base, audit]) {
   );
   assert.equal(profile.rules['no-implied-eval'], 'deny');
   assert.equal(profile.rules['prefer-promise-reject-errors'], 'deny');
+  assert.equal(profile.rules['typescript/no-implied-eval'], 'allow');
+  assert.equal(profile.rules['typescript/only-throw-error'], 'allow');
+  assert.equal(profile.rules['typescript/prefer-promise-reject-errors'], 'allow');
   assert.equal(tsOverride?.rules['no-implied-eval'], 'allow');
   assert.equal(tsOverride?.rules['prefer-promise-reject-errors'], 'allow');
   assert.equal(tsOverride?.rules['typescript/no-implied-eval'], 'deny');
   assert.equal(tsOverride?.rules['typescript/prefer-promise-reject-errors'], 'deny');
+  assert.equal(tsOverride?.rules['unicorn/new-for-builtins'], 'allow');
+  assert.equal(tsOverride?.rules['unicorn/no-this-assignment'], 'allow');
+  assert.deepEqual(
+    Object.entries(profile.rules).filter(([name, value]) => name.startsWith('vitest/') && value !== 'allow'),
+    [],
+  );
 }
 assert.deepEqual(base.rules['jsx_a11y/alt-text'], ['deny', { img: ['Image'] }]);
 assert.equal(base.rules['typescript/prefer-namespace-keyword'], 'allow');
-assert.equal(audit.rules['typescript/no-implied-eval'], 'allow');
-assert.equal(audit.rules['typescript/prefer-promise-reject-errors'], 'allow');
-assert.deepEqual(
-  Object.entries(audit.rules).filter(([name, value]) => name.startsWith('vitest/') && value !== 'allow'),
-  [],
+const baseTestOverrides = base.overrides.filter(
+  override => override.files.some(file => file.includes('test,spec')),
 );
+assert.equal(baseTestOverrides.at(-2)?.rules['vitest/prefer-to-be-truthy'], 'allow');
+assert.deepEqual(baseTestOverrides.at(-2)?.rules['no-empty-function'], [
+  'warn',
+  { allow: ['arrowFunctions', 'functions', 'methods'] },
+]);
+assert.equal(baseTestOverrides.at(-1)?.rules['vitest/consistent-test-it'], 'warn');
 const auditTestOverride = audit.overrides.find(
   override => JSON.stringify(override.files) === JSON.stringify(testScope(base)) && 'vitest/expect-expect' in override.rules,
 );
 assert.equal(auditTestOverride?.rules['vitest/expect-expect'], 'warn');
-assert.deepEqual(auditTestOverride?.rules['vitest/valid-expect'], ['warn', { maxArgs: 2 }]);
+assert.deepEqual(auditTestOverride?.rules['vitest/valid-expect'], ['deny', { maxArgs: 2 }]);
+const auditPromotedVitest = audit.overrides.findLast(
+  override => 'vitest/expect-expect' in override.rules,
+);
+assert.equal(auditPromotedVitest?.rules['vitest/expect-expect'], 'deny');
+assert.deepEqual(auditPromotedVitest?.rules['vitest/valid-expect'], ['deny', { maxArgs: 2 }]);
 assert.equal(audit.rules['nextjs/no-page-custom-font'], 'allow');
 NODE
 
@@ -165,5 +200,26 @@ rg -q '^/spec/$' "$test_dir/app/.gitignore"
 [[ -f "$test_dir/app/CONTEXT.md" ]]
 
 PATH="$root_dir/node_modules/.bin:$PATH" node "$root_dir/tests/generated_lint.mjs" "$test_dir/app"
+
+(
+  cd "$test_dir/app"
+  node --input-type=module <<'NODE'
+import { readFile, writeFile } from 'node:fs/promises';
+const data = JSON.parse(await readFile('package.json', 'utf8'));
+delete data.scripts.check;
+data.scripts.fix = 'ultracite fix --unsafe';
+data.scripts['lint:doctor'] = 'node custom-doctor.mjs';
+await writeFile('package.json', `${JSON.stringify(data, null, 2)}\n`);
+NODE
+  PATH="$root_dir/tests/fakes:$PATH" "$root_dir/bin/mknext" sync --quiet
+  node --input-type=module <<'NODE'
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+const data = JSON.parse(await readFile('package.json', 'utf8'));
+assert.equal(data.scripts.check, 'ultracite check');
+assert.equal(data.scripts.fix, 'ultracite fix --unsafe');
+assert.equal(data.scripts['lint:doctor'], 'node custom-doctor.mjs');
+NODE
+)
 
 printf 'PASS: generated app quality checks can run\n'

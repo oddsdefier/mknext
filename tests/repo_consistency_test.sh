@@ -9,15 +9,16 @@ cd "$root_dir"
 
 source versions.env
 [[ "$OXlint_VERSION" == "$OXlint_PLUGINS_VERSION" ]]
-node --input-type=module - "$OXlint_VERSION" "$OXlint_TSGOLINT_VERSION" "$CLOUDFLARE_OXLINT_CONFIG_VERSION" "$LANDMINES_VERSION" <<'NODE'
+node --input-type=module - "$OXlint_VERSION" "$OXlint_TSGOLINT_VERSION" "$CLOUDFLARE_OXLINT_CONFIG_VERSION" "$LANDMINES_VERSION" "$ULTRACITE_VERSION" <<'NODE'
 import assert from "node:assert/strict";
 import pkg from "./package.json" with { type: "json" };
-const [oxlint, tsgolint, cloudflare, landmines] = process.argv.slice(2);
+const [oxlint, tsgolint, cloudflare, landmines, ultracite] = process.argv.slice(2);
 assert.equal(pkg.devDependencies.oxlint, oxlint);
 assert.equal(pkg.devDependencies["@oxlint/plugins"], oxlint);
 assert.equal(pkg.devDependencies["oxlint-tsgolint"], tsgolint);
 assert.equal(pkg.devDependencies["@cloudflare/oxlint-config"], cloudflare);
 assert.equal(pkg.devDependencies["@interfere/landmines"], landmines);
+assert.equal(pkg.devDependencies.ultracite, ultracite);
 NODE
 
 # install.sh and update.sh clone the newest release tag. A hardcoded commit or
