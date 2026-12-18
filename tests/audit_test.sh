@@ -192,9 +192,13 @@ JS
     printf 'FAIL: sync created .claude/settings.local.json when the Claude guard was turned off\n' >&2
     exit 1
   }
+  [[ -f .claude/settings.json ]] || {
+    printf 'FAIL: sync did not install portable .claude/settings.json lint hook\n' >&2
+    exit 1
+  }
   MKNEXT_ENABLE_CLAUDE_GUARD=0 PATH="$test_dir/bin:$root_dir/tests/fakes:$PATH" \
     "$root_dir/bin/mknext" audit --quiet
-  rm -rf .claude
+  rm -rf .claude/hooks .claude/settings.local.json
 )
 
 # Test 11: the Claude guard installs by default
@@ -336,12 +340,13 @@ JS
     exit 1
   }
   rm -f 'pr body.md' production-link .env.production.local
-  rm -rf .claude
+  rm -rf .claude/hooks .claude/settings.local.json
 )
 
 # Test 12: .codex directory without protection fails audit
 (
   cd "$test_dir/app"
+  rm -rf .codex
   mkdir -p .codex
   if PATH="$test_dir/bin:$root_dir/tests/fakes:$PATH" \
     "$root_dir/bin/mknext" audit --quiet 2>/dev/null; then
@@ -404,6 +409,7 @@ JS
     exit 1
   }
   rm -rf .codex
+  PATH="$test_dir/bin:$root_dir/tests/fakes:$PATH" "$root_dir/bin/mknext" sync --quiet
 )
 
 # Test 14: broad workflow permissions fail the audit
@@ -479,6 +485,7 @@ TSX
 # Test 17: Codex verification requires the expected matcher
 (
   cd "$test_dir/app"
+  rm -rf .codex
   mkdir -p .codex
   PATH="$test_dir/bin:$root_dir/tests/fakes:$PATH" "$root_dir/bin/mknext" sync --quiet
   node -e 'const fs=require("node:fs"); const p=".codex/hooks.json"; const d=JSON.parse(fs.readFileSync(p)); const hook=d.hooks.PreToolUse.find((e)=>e.hooks?.some((h)=>h.command.includes("block-production"))); hook.matcher="Wrong"; hook.hooks[0].command="echo ./.codex/hooks/block-production-env-read.sh"; fs.writeFileSync(p,JSON.stringify(d));'
@@ -487,6 +494,7 @@ TSX
     exit 1
   fi
   rm -rf .codex
+  PATH="$test_dir/bin:$root_dir/tests/fakes:$PATH" "$root_dir/bin/mknext" sync --quiet
 )
 
 # Test 18: workflow audit rejects inline nested permissions
@@ -510,8 +518,9 @@ YAML
   cd "$test_dir/app"
   outside="$test_dir/outside-claude"
   mkdir -p "$outside"
+  rm -rf .claude
   ln -s "$outside" .claude
-  PATH="$test_dir/bin:$root_dir/tests/fakes:$PATH" "$root_dir/bin/mknext" sync --quiet
+  PATH="$test_dir/bin:$root_dir/tests/fakes:$PATH" "$root_dir/bin/mknext" sync --quiet 2>/dev/null
   [[ -L .claude ]] || {
     printf 'FAIL: sync changed a linked Claude directory\n' >&2
     exit 1
@@ -521,6 +530,7 @@ YAML
     exit 1
   }
   rm .claude
+  PATH="$test_dir/bin:$root_dir/tests/fakes:$PATH" "$root_dir/bin/mknext" sync --quiet
 )
 
 # Test 20: sync rejects linked guard hook files
@@ -539,28 +549,35 @@ YAML
     exit 1
   }
   rm -rf .codex
+  PATH="$test_dir/bin:$root_dir/tests/fakes:$PATH" "$root_dir/bin/mknext" sync --quiet
 )
 
-# Test 21: sync merges Ultracite PostToolUse hooks idempotently and ignores settings.local.json
+# Test 21: sync merges agent lint hooks idempotently, strips legacy ultracite hook, and ignores settings.local.json
 (
   cd "$test_dir/app"
-  mkdir -p .claude .codex
-  printf '{"hooks":{"PreToolUse":[{"matcher":"CustomPre","hooks":[{"type":"command","command":"echo custom-pre"}]}],"PostToolUse":[{"matcher":"Write|Edit","hooks":[{"type":"command","command":"echo custom-post"}]}]}}\n' >.claude/settings.local.json
-  printf '{"hooks":{"PreToolUse":[{"matcher":"CustomPre","hooks":[{"type":"command","command":"echo custom-pre"}]}],"PostToolUse":[{"matcher":"apply_patch","hooks":[{"type":"command","command":"echo custom-post"}]}]}}\n' >.codex/hooks.json
+  mkdir -p .claude .codex .agents
+  printf '{"hooks":{"PreToolUse":[{"matcher":"CustomPre","hooks":[{"type":"command","command":"echo custom-pre"}]}],"PostToolUse":[{"matcher":"Write|Edit","hooks":[{"type":"command","command":"echo custom-post"}]},{"matcher":"Write|Edit","hooks":[{"type":"command","command":"pnpm exec ultracite fix --hook"}]}]}}\n' >.claude/settings.local.json
+  printf '{"hooks":{"PostToolUse":[{"matcher":"Write|Edit","hooks":[{"type":"command","command":"echo custom-committed"}]}]}}\n' >.claude/settings.json
+  printf '{"hooks":{"PreToolUse":[{"matcher":"CustomPre","hooks":[{"type":"command","command":"echo custom-pre"}]}],"PostToolUse":[{"matcher":"apply_patch","hooks":[{"type":"command","command":"echo custom-post"}]},{"matcher":"apply_patch","hooks":[{"type":"command","command":"pnpm exec ultracite fix --hook"}]}]}}\n' >.codex/hooks.json
+  printf '{"custom-hook":{"PreToolUse":[]}}\n' >.agents/hooks.json
 
   PATH="$test_dir/bin:$root_dir/tests/fakes:$PATH" "$root_dir/bin/mknext" sync --quiet
   PATH="$test_dir/bin:$root_dir/tests/fakes:$PATH" "$root_dir/bin/mknext" sync --quiet
 
-  node --input-type=module - "$root_dir" <<'NODE'
+  node --input-type=module <<'NODE'
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
 
-const rootDir = process.argv[2];
-const command = 'pnpm exec ultracite fix --hook';
-const claude = JSON.parse(readFileSync('.claude/settings.local.json', 'utf8'));
+const legacy = 'pnpm exec ultracite fix --hook';
+const claudeCmd = 'node "${CLAUDE_PROJECT_DIR}/scripts/lint-hook.mjs"';
+const codexCmd = 'node "$(git rev-parse --show-toplevel 2>/dev/null || pwd)/scripts/lint-hook.mjs"';
+const agyCmd = 'node ../scripts/lint-hook.mjs --agent antigravity';
+
+assert.ok(existsSync('scripts/lint-hook.mjs'));
+const claudeLocal = JSON.parse(readFileSync('.claude/settings.local.json', 'utf8'));
+const claude = JSON.parse(readFileSync('.claude/settings.json', 'utf8'));
 const codex = JSON.parse(readFileSync('.codex/hooks.json', 'utf8'));
-const codexTemplate = JSON.parse(readFileSync(path.join(rootDir, 'templates/.codex/hooks.json'), 'utf8'));
+const agy = JSON.parse(readFileSync('.agents/hooks.json', 'utf8'));
 
 const countHooks = (entries, matcher, expectedCommand) =>
   (entries ?? []).filter((entry) =>
@@ -568,14 +585,14 @@ const countHooks = (entries, matcher, expectedCommand) =>
     (entry.hooks ?? []).some((hook) => hook.type === 'command' && hook.command === expectedCommand)
   ).length;
 
-assert.equal(countHooks(claude.hooks.PreToolUse, 'CustomPre', 'echo custom-pre'), 1);
-assert.equal(countHooks(claude.hooks.PreToolUse, 'Read', '${CLAUDE_PROJECT_DIR}/.claude/hooks/block-production-env-read.sh'), 1);
-assert.equal(countHooks(claude.hooks.PreToolUse, 'Bash', '${CLAUDE_PROJECT_DIR}/.claude/hooks/block-ai-pr-attribution.sh'), 1);
-assert.equal(countHooks(claude.hooks.PostToolUse, 'Write|Edit', 'echo custom-post'), 1);
-const claudeUltracite = claude.hooks.PostToolUse.filter((entry) =>
-  (entry.hooks ?? []).some((hook) => hook.command === command)
-);
-assert.deepEqual(claudeUltracite, [{ matcher: 'Write|Edit', hooks: [{ type: 'command', command }] }]);
+assert.equal(countHooks(claudeLocal.hooks.PreToolUse, 'CustomPre', 'echo custom-pre'), 1);
+assert.equal(countHooks(claudeLocal.hooks.PreToolUse, 'Read', '${CLAUDE_PROJECT_DIR}/.claude/hooks/block-production-env-read.sh'), 1);
+assert.equal(countHooks(claudeLocal.hooks.PreToolUse, 'Bash', '${CLAUDE_PROJECT_DIR}/.claude/hooks/block-ai-pr-attribution.sh'), 1);
+assert.equal(countHooks(claudeLocal.hooks.PostToolUse, 'Write|Edit', 'echo custom-post'), 1);
+assert.equal(countHooks(claudeLocal.hooks.PostToolUse, 'Write|Edit', legacy), 0);
+
+assert.equal(countHooks(claude.hooks.PostToolUse, 'Write|Edit', 'echo custom-committed'), 1);
+assert.equal(countHooks(claude.hooks.PostToolUse, 'Write|Edit', claudeCmd), 1);
 
 assert.equal(countHooks(codex.hooks.PreToolUse, 'CustomPre', 'echo custom-pre'), 1);
 assert.equal(
@@ -587,11 +604,11 @@ assert.equal(
   1,
 );
 assert.equal(countHooks(codex.hooks.PostToolUse, 'apply_patch', 'echo custom-post'), 1);
-const codexUltracite = codex.hooks.PostToolUse.filter((entry) =>
-  (entry.hooks ?? []).some((hook) => hook.command === command)
-);
-assert.deepEqual(codexUltracite, [{ matcher: 'apply_patch', hooks: [{ type: 'command', command }] }]);
-assert.deepEqual(codexTemplate.hooks.PostToolUse, [{ matcher: 'apply_patch', hooks: [{ type: 'command', command }] }]);
+assert.equal(countHooks(codex.hooks.PostToolUse, 'apply_patch', legacy), 0);
+assert.equal(countHooks(codex.hooks.PostToolUse, 'apply_patch', codexCmd), 1);
+
+assert.deepEqual(agy['custom-hook'], { PreToolUse: [] });
+assert.equal(agy['mknext-lint'].PostToolUse[0].hooks[0].command, agyCmd);
 NODE
 
   .claude/hooks/validate-production-env-guard.sh || {
@@ -599,23 +616,44 @@ NODE
     exit 1
   }
   PATH="$test_dir/bin:$root_dir/tests/fakes:$PATH" "$root_dir/bin/mknext" audit --quiet || {
-    printf 'FAIL: audit failed with Ultracite PostToolUse hooks configured\n' >&2
+    printf 'FAIL: audit failed with agent lint hooks configured\n' >&2
     exit 1
   }
+
+  for missing_hook in .agents/hooks.json .pi/extensions/mknext-lint.js; do
+    rm -f "$missing_hook"
+    if PATH="$test_dir/bin:$root_dir/tests/fakes:$PATH" "$root_dir/bin/mknext" audit --quiet 2>/dev/null; then
+      printf 'FAIL: audit accepted missing %s\n' "$missing_hook" >&2
+      exit 1
+    fi
+    PATH="$test_dir/bin:$root_dir/tests/fakes:$PATH" "$root_dir/bin/mknext" sync --quiet
+  done
 
   git -c core.excludesfile=/dev/null check-ignore -q .claude/settings.local.json || {
     printf 'FAIL: generated .gitignore does not ignore .claude/settings.local.json\n' >&2
     exit 1
   }
-  if git -c core.excludesfile=/dev/null check-ignore -q .claude/settings.json; then
-    printf 'FAIL: generated .gitignore should not ignore .claude/settings.json\n' >&2
+  for tracked in .claude/settings.json .codex/hooks.json .agents/hooks.json .pi/extensions/mknext-lint.js scripts/lint-hook.mjs; do
+    if git -c core.excludesfile=/dev/null check-ignore -q "$tracked"; then
+      printf 'FAIL: generated .gitignore should not ignore %s\n' "$tracked" >&2
+      exit 1
+    fi
+  done
+  rm -rf .claude/hooks .claude/settings.local.json .codex
+  PATH="$test_dir/bin:$root_dir/tests/fakes:$PATH" "$root_dir/bin/mknext" sync --quiet
+
+  audit_pass_output=$(PATH="$test_dir/bin:$root_dir/tests/fakes:$PATH" "$root_dir/bin/mknext" audit --no-color)
+  rg -q '^PASS: Agent Lint Hooks:' <<<"$audit_pass_output" || {
+    printf 'FAIL: non-TTY audit did not report PASS lines\n' >&2
     exit 1
-  fi
-  if git -c core.excludesfile=/dev/null check-ignore -q .codex/hooks.json; then
-    printf 'FAIL: generated .gitignore should not ignore .codex/hooks.json\n' >&2
+  }
+  rm -f .agents/hooks.json
+  audit_fail_output=$(PATH="$test_dir/bin:$root_dir/tests/fakes:$PATH" "$root_dir/bin/mknext" audit --no-color 2>&1 || true)
+  rg -q '^FAIL: Agent Lint Hooks:' <<<"$audit_fail_output" || {
+    printf 'FAIL: non-TTY audit did not report FAIL lines\n' >&2
     exit 1
-  fi
-  rm -rf .claude .codex
+  }
+  PATH="$test_dir/bin:$root_dir/tests/fakes:$PATH" "$root_dir/bin/mknext" sync --quiet
 )
 
 printf 'PASS: mknext audit and security checks pass\n'

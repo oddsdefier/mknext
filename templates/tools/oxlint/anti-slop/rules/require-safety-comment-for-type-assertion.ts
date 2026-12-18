@@ -27,7 +27,7 @@ function hasSafetyComment(sourceCode: SourceCode, node: TypeAssertion): boolean 
     if (
       sourceCode
         .getCommentsBefore(current)
-        .some((comment) => comment.end <= node.start && /\bSAFETY\s*:/u.test(comment.value))
+        .some((comment) => comment.end <= node.start && /\bSAFETY\s*:\s*\S/u.test(comment.value))
     ) {
       return true;
     }
@@ -50,7 +50,7 @@ export const requireSafetyCommentForTypeAssertionRule = defineRule({
     },
     messages: {
       missingSafetyComment:
-        'This type assertion has no `SAFETY:` justification. Add `// WARNING: SAFETY: <invariant>` (compatible with `landmines-style/no-comments`) immediately before the assertion or its containing statement.',
+        'This type assertion has no `SAFETY:` justification. Add `// SAFETY: <invariant>` immediately before the assertion or its containing statement (also add `// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- <reason>` when narrowing).',
     },
   },
   createOnce(context) {

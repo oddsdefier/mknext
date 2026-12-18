@@ -23,6 +23,7 @@ source "$ROOT_DIR/lib/commands/uninstall.sh"
 source "$ROOT_DIR/lib/commands/migrate.sh"
 source "$ROOT_DIR/lib/claude-guard.sh"
 source "$ROOT_DIR/lib/codex-guard.sh"
+source "$ROOT_DIR/lib/agent-lint-hooks.sh"
 
 for arg in "$@"; do
   case "$arg" in

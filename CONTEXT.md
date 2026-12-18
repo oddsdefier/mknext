@@ -13,7 +13,7 @@ It targets macOS and Linux.
 - A **guard** is a hook that blocks unsafe agent actions. See `.claude/hooks/` and `.codex/hooks/`.
 - A **pin** is a fixed `X.Y.Z` version in `versions.env` used as a minimum-safe floor and offline fallback. Nothing installs a floating version.
 - A **release tag** is a `vX.Y.Z` git tag. `install.sh` and `update` clone the newest tag.
-- Cloudflare supplies `quality/*` through `@nkzw/oxlint-config`. Landmines adds ten rules.
+- Cloudflare supplies `quality/*` through `@nkzw/oxlint-config`. Landmines adds twenty base rules and one audit rule.
 - An **anti-slop rule** is a custom Oxlint rule under `templates/tools/oxlint/anti-slop/`.
 
 ## Rules that do not change

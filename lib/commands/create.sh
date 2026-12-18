@@ -274,12 +274,15 @@ create_pull_request_files() {
   if has_codex_dir "$MKNEXT_CREATE_TARGET"; then
     install_codex_guard "$MKNEXT_CREATE_TARGET"
   fi
+  install_agent_lint_hooks "$MKNEXT_CREATE_TARGET"
 }
 
 create_project_guidance() {
   copy_template_file AGENTS.md
   copy_template_file CLAUDE.md
   copy_template_file CONTEXT.md
+  copy_template_file docs/mknext.md
+  copy_template_file .agents/skills/mknext/SKILL.md
 }
 
 create_vercel_config() {

@@ -180,6 +180,7 @@ NODE
   sync_copy_template .github/workflows/strip-ai-pr-body.yml
   sync_copy_template .gitleaks.toml
   sync_copy_template docs/SECURITY.md
+  sync_copy_template docs/mknext.md
   sync_copy_template scripts/configure-main-protection.sh
   if ((MKNEXT_SYNC_DRY_RUN == 0)); then
     chmod +x "$PWD/scripts/configure-main-protection.sh" 2>/dev/null || true
@@ -208,6 +209,45 @@ NODE
     fi
   fi
 
+  if ((MKNEXT_SYNC_DRY_RUN == 0)); then
+    local hook_file hook_dir
+    for hook_file in scripts/lint-hook.mjs .claude/settings.json .codex/hooks.json .agents/hooks.json; do
+      hook_dir=${hook_file%%/*}
+      if [[ ! -L "$PWD/$hook_dir" && ! -L "$PWD/$hook_file" ]]; then
+        if [[ ! -e "$PWD/$hook_dir" ]]; then
+          sync_backup_file "$hook_dir"
+        else
+          sync_backup_file "$hook_file"
+        fi
+      fi
+    done
+    if [[ ! -L "$PWD/.pi" && ! -L "$PWD/.pi/extensions" && ! -L "$PWD/.pi/extensions/mknext-lint.js" ]]; then
+      if [[ ! -e "$PWD/.pi" ]]; then
+        sync_backup_file .pi
+      elif [[ ! -e "$PWD/.pi/extensions" ]]; then
+        sync_backup_file .pi/extensions
+      else
+        sync_backup_file .pi/extensions/mknext-lint.js
+      fi
+    fi
+    if [[ -e "$PWD/.claude/settings.local.json" && ! -L "$PWD/.claude" && ! -L "$PWD/.claude/settings.local.json" ]]; then
+      sync_backup_file .claude/settings.local.json
+    fi
+    if [[ ! -L "$PWD/.agents" && ! -L "$PWD/.agents/skills" && ! -L "$PWD/.agents/skills/mknext" && ! -L "$PWD/.agents/skills/mknext/SKILL.md" ]]; then
+      if [[ ! -e "$PWD/.agents" ]]; then
+        sync_backup_file .agents
+      elif [[ ! -e "$PWD/.agents/skills" ]]; then
+        sync_backup_file .agents/skills
+      elif [[ ! -e "$PWD/.agents/skills/mknext" ]]; then
+        sync_backup_file .agents/skills/mknext
+      fi
+    fi
+    install_agent_lint_hooks "$PWD"
+  else
+    log_info 'DRY RUN sync: scripts/lint-hook.mjs and agent lint hooks'
+  fi
+  sync_copy_template .agents/skills/mknext/SKILL.md
+
   sync_vercel_config
   if ((MKNEXT_SYNC_DRY_RUN == 0)); then
     local workspace_file="$ROOT_DIR/templates/pnpm-workspace.yaml"
@@ -226,11 +266,14 @@ NODE
       while IFS= read -r file; do
         case "$file" in
           lib/utils.*|src/lib/utils.*|pnpm-lock.yaml) continue ;;
-          *.ts|*.json|*.md|*.yml|*.yaml|tools/oxlint/anti-slop)
+          *.ts|*.js|*.mjs|*.json|*.md|*.yml|*.yaml|tools/oxlint/anti-slop)
             [[ ! -e "$file" ]] || format_files+=("$file")
             ;;
         esac
       done <"$MKNEXT_SYNC_BACKUP_DIR/.files"
+      for file in scripts/lint-hook.mjs .pi/extensions/mknext-lint.js; do
+        [[ ! -f "$file" ]] || format_files+=("$file")
+      done
       "$PWD/node_modules/.bin/oxfmt" --write "${format_files[@]}" >/dev/null || {
         log_error 'project formatter failed during sync'
         return 1

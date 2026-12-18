@@ -2,7 +2,14 @@
 
 has_claude_dir() {
   local target_dir=${1:-"$PWD"}
-  [[ -d "$target_dir/.claude" ]]
+  local claude_dir="$target_dir/.claude"
+  local entries
+  [[ -d "$claude_dir" ]] || return 1
+  if [[ -L "$claude_dir" ]]; then
+    return 0
+  fi
+  entries=$(ls -A "$claude_dir" 2>/dev/null || true)
+  [[ "$entries" != 'settings.json' ]]
 }
 
 # The Claude guard is on by default. Set MKNEXT_ENABLE_CLAUDE_GUARD=0 to skip it.

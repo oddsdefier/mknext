@@ -192,8 +192,8 @@ importers:
         specifier: 0.2.0
         version: 0.2.0(oxlint@1.97.0(oxlint-tsgolint@7.0.2009))
       '@interfere/landmines':
-        specifier: 0.1.1
-        version: 0.1.1(oxlint@1.97.0(oxlint-tsgolint@7.0.2009))
+        specifier: 0.4.0
+        version: 0.4.0(oxlint@1.97.0(oxlint-tsgolint@7.0.2009))
       '@oxlint/plugins':
         specifier: 1.97.0
         version: 1.97.0
@@ -336,8 +336,8 @@ packages:
   '@emnapi/wasi-threads@1.2.2':
     resolution: {integrity: sha512-c95qOXkHdydNKhscBTebqEC1CVAZpyqOfVfBzQ1qgzyl3gfeldUjIggDbIZgDKsHLgnsM+igH7TJ/eAasaVuMA==}
 
-  '@interfere/landmines@0.1.1':
-    resolution: {integrity: sha512-ClZhJIIMJaibCU11dQru3APhnHtzrfSRFbAfUhisusA/6ueURr1FRjJeu0i1n0Y0lGMwPNTqv9GNspJ23N9/hg==}
+  '@interfere/landmines@0.4.0':
+    resolution: {integrity: sha512-/ylJn+5umWpQvnDJYtYQRq4ul1p3LevAf02r74tx0VBYJky61AQvfAjST6HVNXVWrMLg+PIKvg+fm0946GqfHg==}
     engines: {node: '>=22.18.0'}
     peerDependencies:
       oxlint: '>=1.81.0'
@@ -1223,11 +1223,12 @@ snapshots:
       tslib: 2.9.1
     optional: true
 
-  '@interfere/landmines@0.1.1(oxlint@1.97.0(oxlint-tsgolint@7.0.2009))':
+  '@interfere/landmines@0.4.0(oxlint@1.97.0(oxlint-tsgolint@7.0.2009))':
     dependencies:
       '@babel/parser': 8.0.4
       '@babel/types': 8.0.4
       '@oxlint/plugins': 1.81.0
+      jsonc-parser: 3.3.1
       oxc-resolver: 11.24.2
       oxlint: 1.97.0(oxlint-tsgolint@7.0.2009)
       zod: 4.6.6

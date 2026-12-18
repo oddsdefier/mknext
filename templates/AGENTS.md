@@ -3,6 +3,7 @@
 ## Hard rules
 
 - Read `CONTEXT.md` before changing project files.
+- Read `docs/mknext.md` before running `mknext` commands, writing TypeScript, React, or Vitest code, or fixing lint, hook, or CI failures.
 - Keep changes minimal and focused.
 - Preserve user changes and unrelated files.
 - Never lower `minimumReleaseAge`.
@@ -35,6 +36,10 @@
 
 ## Validation
 
+- Run `pnpm check`, `pnpm fix`, and `pnpm lint:doctor` via Ultracite.
+- Write hooks run `scripts/lint-hook.mjs` (`oxlint --fix`, `oxfmt`) on edits.
+- Fix reported lint errors directly; never silence rules without reason.
+- Narrowing assertions need `// SAFETY: <invariant>` plus an `oxlint-disable-next-line typescript/no-unsafe-type-assertion -- <reason>`.
 - Run `pnpm run lint:audit` for expanded checks.
 - Run `pnpm run lint:audit:app` for application code.
 - Never run raw `oxlint -W all` or `oxlint -W nursery`.

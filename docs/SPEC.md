@@ -93,7 +93,7 @@ The defaults are `ci=local`, `mode=autonomous`, `preset=b67ek3WsVs`, and `region
 14. Add Husky, staged Gitleaks scanning, and lint-staged.
 15. Add Changesets.
 16. Add pull request files, remote CI, Gitleaks config, security docs, and the branch protection script.
-17. Add `AGENTS.md`, `CLAUDE.md`, and `CONTEXT.md`.
+17. Add `AGENTS.md`, `CLAUDE.md`, `CONTEXT.md`, `docs/mknext.md`, and `.agents/skills/mknext/SKILL.md`.
 18. Add `vercel.json` with the selected region.
 19. Offer Tailscale setup in guided mode and format the completed app.
 20. Rename the branch to `main`. Offer the first commit in guided mode.
@@ -119,14 +119,14 @@ Oxlint is the only general linter.
 `oxlint.config.ts` extends Ultracite `8.3.2` (`core`, `react`, `next`, `vitest`) before `@cloudflare/oxlint-config` so Cloudflare and mknext options, severities, environment, and overrides stay intact.
 Ultracite adds `pnpm check` (`ultracite check`), `pnpm fix` (`ultracite fix`), and `pnpm lint:doctor` (`ultracite doctor`).
 `@cloudflare/oxlint-config` supplies `quality/*` through `@nkzw/oxlint-config`.
-`@interfere/landmines` (`0.1.1`) adds ten rules. The local plugin adds seven.
+`@interfere/landmines` (`0.4.0`) adds 20 base rules and one audit rule (`landmines/no-inline-hex-encoding`). The local plugin adds seven.
 `pnpm lint:audit` loads `oxlint.audit.config.ts`.
 `pnpm lint:audit:app` limits that audit to application code.
 
 Oxfmt is the only formatter, configured through `.oxfmtrc.json`.
 It sorts Tailwind CSS v4 classes in markup and in `cn` and `cva` calls.
 The create command formats the completed app before it exits.
-lint-staged runs Oxfmt on supported staged files.
+lint-staged runs Oxlint (`--fix`) and Oxfmt on staged JS/TS files, and Oxfmt on JSON, CSS, and Markdown files.
 
 `pnpm lint` fails above complexity 20.
 It warns above 300 lines per function.
@@ -176,7 +176,7 @@ Migration installs pinned Oxlint, oxlint-tsgolint, Ultracite, Cloudflare, Landmi
 New Oxlint configurations include local rules and expanded audits.
 It preserves npm/pnpm selection and existing package-manager lockfiles.
 It removes ESLint/Prettier packages and root configuration files.
-It updates common lint/format scripts and inline lint-staged commands.
+It updates common lint/format scripts and inline lint-staged commands, and adds missing `check`, `fix`, and `lint:doctor` scripts when Ultracite is present.
 It preserves unrelated scripts and application dependencies.
 It preserves custom source and supply-chain settings.
 Existing successor configurations remain unchanged.
@@ -197,7 +197,7 @@ It does not initialize shadcn or replace application configuration.
 
 ## Sync
 
-`mknext sync` updates an existing mknext project to match its installed version. It updates configuration, tool settings, Git hooks, security settings, workflows, and package script pins.
+`mknext sync` updates an existing mknext project to match its installed version. It updates configuration, tool settings, Git hooks, security settings, workflows, agent guidance (`docs/mknext.md` and `.agents/skills/mknext/SKILL.md`), and package script pins.
 It rewrites the `.mknext` marker from the resolved config values.
 It keeps replaced files in `.mknext-sync-backups/`.
 It supports `--dry-run` to preview changes without file modifications.
@@ -238,7 +238,7 @@ It preserves custom code in `lib/utils.ts` and `src/lib/utils.ts`.
   The guard stays inactive until approval. `mknext audit` cannot check approval.
   Codex runs `PreToolUse` for shell commands only.
   The guard blocks commands, not file reads.
-- `mknext sync` and `mknext audit --setup-safe-install` also merge Ultracite's `PostToolUse` hook (`pnpm exec ultracite fix --hook`) for existing `.claude` (`Write|Edit`, in gitignored `.claude/settings.local.json`) and `.codex` (`apply_patch`, in `.codex/hooks.json`).
+- `mknext create`, `mknext sync`, `mknext migrate`, and `mknext audit --setup-safe-install` install `scripts/lint-hook.mjs` and wire write-level hooks for Claude (`.claude/settings.json`, `Write|Edit`), Codex (`.codex/hooks.json`, `apply_patch`), Antigravity (`.agents/hooks.json`, file-write tools), and Pi (`.pi/extensions/mknext-lint.js`, `tool_result` on `write` and `edit`). `mknext audit` checks that these hooks are present. Production environment guards stay in `.claude/settings.local.json` and `.codex/hooks/`.
 
 It exits with code `0` when all security gates pass.
 It exits with code `1` when an issue is detected.

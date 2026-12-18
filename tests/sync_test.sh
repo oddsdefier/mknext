@@ -31,6 +31,10 @@ PATH="$root_dir/tests/fakes:$PATH" \
 (
   cd "$test_dir/app"
   printf "old audit\n" >oxlint.audit.config.ts
+  printf "old guide\n" >docs/mknext.md
+  printf "old skill\n" >.agents/skills/mknext/SKILL.md
+  mkdir -p .agents/skills/custom
+  printf "custom skill\n" >.agents/skills/custom/SKILL.md
   printf 'custom config\n' >next.config.ts
   printf '{"custom":"typescript"}\n' >tsconfig.json
   printf 'export const customUtility = true;\n' >lib/utils.ts
@@ -49,7 +53,11 @@ NODE
   rg -q 'vercel.json' <<<"$dry_output"
   PATH="$root_dir/tests/fakes:$PATH" "$root_dir/bin/mknext" sync --quiet
   cmp "$root_dir/templates/oxlint.audit.config.ts" oxlint.audit.config.ts
+  cmp "$root_dir/templates/docs/mknext.md" docs/mknext.md
+  cmp "$root_dir/templates/.agents/skills/mknext/SKILL.md" .agents/skills/mknext/SKILL.md
+  grep -qx 'custom skill' .agents/skills/custom/SKILL.md
   grep -q "old audit" .mknext-sync-backups/*/oxlint.audit.config.ts
+  grep -q "old guide" .mknext-sync-backups/*/docs/mknext.md
   rg -q '^custom config$' next.config.ts
   rg -q '"custom":"typescript"' tsconfig.json
   rg -q 'customUtility' lib/utils.ts
@@ -98,7 +106,7 @@ NODE
 (
   cp -R "$test_dir/app" "$test_dir/no-antislop"
   cd "$test_dir/no-antislop"
-  rm -rf tools
+  rm -rf tools .agents/skills/mknext
   if MKNEXT_FAKE_PNPM_INSTALL_FAIL=1 PATH="$root_dir/tests/fakes:$PATH" "$root_dir/bin/mknext" sync --quiet; then
     printf 'FAIL: sync accepted an installation failure\n' >&2
     exit 1
@@ -107,6 +115,11 @@ NODE
     printf 'FAIL: sync left tools/oxlint/anti-slop behind after rollback\n' >&2
     exit 1
   }
+  [[ ! -e .agents/skills/mknext ]] || {
+    printf 'FAIL: sync left .agents/skills/mknext behind after rollback\n' >&2
+    exit 1
+  }
+  grep -qx 'custom skill' .agents/skills/custom/SKILL.md
 )
 
 # Test 4: formatter errors fail sync
