@@ -13,7 +13,8 @@ It uses Bash and pnpm.
 | Command | Result |
 | --- | --- |
 | `mknext PROJECT` | Creates a Next.js app. This is the main form. |
-| `create` | Creates a Next.js app. |
+| `create` | Creates a Next.js app. Pass `--supabase` for the Supabase addon. |
+| `add supabase` | Adds `@supabase/ssr`, `@supabase/supabase-js`, `zod`, `proxy.ts`, RLS prelude, and DB CI workflow. |
 | `--migrate` / `migrate` | Replaces existing ESLint and Prettier tooling. |
 | `ci` | Runs local app checks. |
 | `doctor` | Checks setup. `--update` updates direct dependencies. |
@@ -48,6 +49,7 @@ Both modes call the same step functions.
 | `--preset CODE` | Sets the shadcn preset code. |
 | `--region REGION` | Sets the Vercel region. |
 | `--yes` | Accepts default answers. |
+| `--supabase` | Includes the Supabase SSR, Zod, and DB CI addon during `create`. |
 | `--dry-run` | Prints create steps without file changes. |
 | `--update` | Updates direct dependencies. `doctor` only. |
 | `--quiet` | Hides normal messages. |
@@ -62,7 +64,7 @@ The longer `mknext create --name PROJECT [options]` form also works.
 User config is at `~/.config/mknext/config`.
 Project config is in `.mknext`.
 
-The supported keys are `ci`, `mode`, `preset`, and `region`.
+The supported keys are `ci`, `mode`, `preset`, `region`, and optional `addons`.
 
 The config order is:
 
@@ -119,7 +121,7 @@ Oxlint is the only general linter.
 `oxlint.config.ts` extends Ultracite `8.3.2` (`core`, `react`, `next`, `vitest`) before `@cloudflare/oxlint-config` so Cloudflare and mknext options, severities, environment, and overrides stay intact.
 Ultracite adds `pnpm check` (`ultracite check`), `pnpm fix` (`ultracite fix`), and `pnpm lint:doctor` (`ultracite doctor`).
 `@cloudflare/oxlint-config` supplies `quality/*` through `@nkzw/oxlint-config`.
-`@interfere/landmines` (`0.4.0`) adds 20 base rules and one audit rule (`landmines/no-inline-hex-encoding`). The local plugin adds seven.
+`@interfere/landmines` (`0.4.0`) adds 20 base rules and one audit rule (`landmines/no-inline-hex-encoding`). The local plugin adds eleven.
 `pnpm lint:audit` loads `oxlint.audit.config.ts`.
 `pnpm lint:audit:app` limits that audit to application code.
 
@@ -210,7 +212,8 @@ It formats only managed configuration files.
 It restores managed files after an update failure.
 An interrupted install can require dependency reinstallation.
 It supports pnpm projects with a `.mknext` marker.
-It never replaces `next.config.ts` or `tsconfig.json`.
+It never replaces `next.config.ts`, `tsconfig.json`, or customized `vitest.config.ts`.
+It merges managed defaults into `knip.json` without discarding project entries.
 It never replaces `.gitignore` or `pnpm-workspace.yaml`.
 It preserves custom code in `lib/utils.ts` and `src/lib/utils.ts`.
 
@@ -275,11 +278,11 @@ It exits with code `1` when a check fails.
 ## Package pins
 
 `versions.env` is the source for exact minimum-safe floor versions and offline fallbacks.
-During `create`, `sync`, and `migrate`, `lib/resolve-safe-versions.mjs` resolves the newest exact `X.Y.Z` version within each managed package's compatible range (`^`, `~`, or lockstep pairs for `react`/`react-dom`, `tailwindcss`/`@tailwindcss/postcss`, and `oxlint`/`@oxlint/plugins`) that is not deprecated, stays at or below `dist-tags.latest`, meets `minimumReleaseAge` (or `minimumReleaseAgeExclude`), and avoids a trust downgrade under `trustPolicy: no-downgrade` (`_npmUser.trustedPublisher` > `dist.attestations` > none within `trustPolicyIgnoreAfter`).
+During `create`, `sync`, `add`, and `migrate`, `lib/resolve-safe-versions.mjs` resolves the newest exact `X.Y.Z` version within each managed package's compatible range (`^`, `~`, or lockstep pairs for `react`/`react-dom`, `tailwindcss`/`@tailwindcss/postcss`, `oxlint`/`@oxlint/plugins`, and `vitest`/`@vitest/coverage-v8`), validates cross-package `peerDependencies`, ensures versions are not deprecated, stays at or below `dist-tags.latest`, meets `minimumReleaseAge` (or `minimumReleaseAgeExclude`), and avoids a trust downgrade under `trustPolicy: no-downgrade` (`_npmUser.trustedPublisher` > `dist.attestations` > none within `trustPolicyIgnoreAfter`).
 Resolution skips `--dry-run`, `MKNEXT_PINNED=1`, and `npm_config_offline=true`, and never auto-resolves `PNPM_VERSION`, `NODE_MIN_VERSION`, `SOCKET_CLI_VERSION`, or `MKNEXT_SOURCE_REPOSITORY`.
-`sync` and `migrate` keep an existing exact in-range version in `package.json` as a minimum so updates never downgrade.
+`sync` and `migrate` keep an existing exact version in `package.json` (including intentional upgrades above the safe range ceiling) so updates never downgrade.
 Network or policy failures warn and fall back to the exact `versions.env` floor.
-`create` resolves `SHADCN_VERSION` once so `shadcn init` and `shadcn eject` run the same exact version, and updates `knip.json` `$schema` to match `KNIP_VERSION` (as does `sync`).
+`create` resolves `SHADCN_VERSION` once so `shadcn init` and `shadcn eject` run the same exact version, and updates `knip.json` `$schema` to match `KNIP_VERSION` (as do `sync` and `doctor --update`).
 Managed npm packages do not use `@latest`.
 Generated `package.json` dependency versions are exact.
 

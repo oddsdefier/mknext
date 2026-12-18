@@ -13,6 +13,10 @@ const findTestFiles = () => {
   throw new Error('Expected test override in oxlint.config.ts.');
 };
 const TEST_FILES = findTestFiles();
+const VITEST_OVERRIDE_FILES = vitest.overrides[0]?.files;
+if (VITEST_OVERRIDE_FILES === undefined) {
+  throw new Error('Expected Vitest override in ultracite/oxlint/vitest.');
+}
 
 const NEXT_ROUTE_DEFAULT_EXPORT_FILES = [
   '{app,src/app}/**/{page,layout,loading,error,global-error,not-found,global-not-found,template,default,manifest,robots,sitemap,icon,apple-icon,opengraph-image,twitter-image,forbidden,unauthorized}.{js,jsx,ts,tsx}',
@@ -300,7 +304,7 @@ const config = defineConfig({
       },
     },
     {
-      files: vitest.overrides[0].files,
+      files: VITEST_OVERRIDE_FILES,
       rules: {
         ...PROMOTED_VITEST_RULES,
         'vitest/valid-expect': ['error', { maxArgs: 2 }],

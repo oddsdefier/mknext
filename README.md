@@ -19,11 +19,13 @@ A generated app uses:
 - shadcn/ui
 - Type-aware Oxlint with Ultracite (`core`, `react`, `next`, `vitest`), Cloudflare, and Landmines
 - Combined `pnpm check`, `pnpm fix`, and `pnpm lint:doctor` scripts via Ultracite
-- Seven local anti-slop rules
+- Eleven local anti-slop rules (including client/server boundary and Supabase safety rules)
 - Expanded audits with `pnpm lint:audit` and `pnpm lint:audit:app`
-- Oxfmt (`.oxfmtrc.json`)
-- Vitest
-- React Doctor
+- Oxfmt (`.oxfmtrc.json`) with Tailwind class and import sorting
+- Vitest (`server` node + `client` jsdom projects), Testing Library, and V8 coverage (`pnpm test:coverage`)
+- React Doctor (11 critical Next.js and security rules enforced as errors)
+- `server-only` server-boundary guard
+- Optional Supabase addon (`mknext create --supabase` or `mknext add supabase`) with `@supabase/ssr`, Zod v4, `proxy.ts`, RLS prelude, and DB CI workflow
 - React Grab
 - Knip
 - Husky
@@ -117,6 +119,8 @@ mknext my-app --preset PRESET_CODE --yes
 ```
 
 The longer `mknext create --name my-app --yes` form also works.
+Pass `--supabase` to include `@supabase/ssr`, `@supabase/supabase-js`, Zod v4, `proxy.ts`, an RLS prelude migration, and the Supabase DB CI workflow.
+Add Supabase to an existing mknext app later with `mknext add supabase`.
 Creation always uses the Next.js template.
 Guided mode asks for a preset in an interactive terminal.
 `--yes` and `--preset` skip that question.

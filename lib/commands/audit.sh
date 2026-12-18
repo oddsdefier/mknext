@@ -26,9 +26,14 @@ check_env_hygiene() {
   if command -v git >/dev/null 2>&1 && git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
     local file basename
     while IFS= read -r -d '' file; do
+      case "$file" in
+        supabase/signing_keys.json|*/supabase/signing_keys.json|supabase/.temp/*|*/supabase/.temp/*)
+          return 1
+          ;;
+      esac
       basename=${file##*/}
       case "$basename" in
-        .env.example) ;;
+        .env.example|.env.*.example) ;;
         .env|.env.*) return 1 ;;
       esac
     done < <(git ls-files -z 2>/dev/null)
@@ -38,27 +43,42 @@ check_env_hygiene() {
 
 check_client_secret_leaks() {
   local file
-  local secret_name='(DATABASE_URL|[A-Za-z0-9_]*(SECRET|PASSWORD|PRIVATE_KEY|TOKEN|API_KEY)[A-Za-z0-9_]*)'
+  local secret_name='[A-Za-z0-9_]*(SECRET|PASSWORD|PRIVATE_KEY|TOKEN|API_KEY|DATABASE_URL|DIRECT_URL|POSTGRES_|SERVICE_ROLE|SERVICE_KEY|ADMIN_KEY)[A-Za-z0-9_]*'
   local process_env='process[[:space:]]*\.[[:space:]]*env'
   local env_secret="(${process_env}[[:space:]]*\\.[[:space:]]*$secret_name|${process_env}[[:space:]]*\\[[[:space:]]*['\"]${secret_name}['\"][[:space:]]*\\])"
   local dynamic_env="${process_env}[[:space:]]*\\[[[:space:]]*[^'\"]"
-  local next_public_secret='NEXT_PUBLIC_[A-Za-z0-9_]*(SECRET|PASSWORD|PRIVATE_KEY|DATABASE_URL|TOKEN|API_KEY)'
+  local next_public_secret='NEXT_PUBLIC_[A-Za-z0-9_]*(SECRET|PASSWORD|PRIVATE_KEY|DATABASE_URL|POSTGRES_|TOKEN|API_KEY|SERVICE_ROLE|ADMIN_KEY)'
+  local client_hardcoded_secret='sb_secret_[A-Za-z0-9_-]{8,}|sbp_[a-f0-9]{20,}|auth\.admin\.'
+  local static_secret_pattern="(sb_secret_[A-Za-z0-9_-]{8,}|sbp_[a-f0-9]{20,}|sk_live_[A-Za-z0-9]{16,}|ghp_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----|postgres(ql)?://[^/[:space:]:@'\''\"]+:[^/[:space:]@'\''\"]+@|SUPABASE_SECRET_KEY|SUPABASE_SERVICE_ROLE_KEY|SUPABASE_SERVICE_KEY|SUPABASE_ADMIN_KEY|SUPABASE_ACCESS_TOKEN|DATABASE_URL|DIRECT_URL|POSTGRES_URL|POSTGRES_PRISMA_URL|createAdminClient|auth\\.admin\\.|eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9\\.eyJ[^\"'\''[:space:]]*(c2VydmljZV9yb2xl|NlcnZpY2Vfcm9sZ|zZXJ2aWNlX3JvbG)|${next_public_secret})"
 
   while IFS= read -r -d '' file; do
     if grep -q -E "(['\"]use client['\"]|$next_public_secret)" "$file" 2>/dev/null; then
       if grep -q -E "$next_public_secret" "$file" 2>/dev/null; then return 1; fi
+      if grep -q -E "$client_hardcoded_secret" "$file" 2>/dev/null; then return 1; fi
       if grep -q -E "$env_secret|$dynamic_env|\\{[^}]*${secret_name}[^}]*\\}[[:space:]]*=[[:space:]]*$process_env" "$file" 2>/dev/null; then
         return 1
       fi
     fi
   done < <(find . -type f \( -name '*.tsx' -o -name '*.jsx' -o -name '*.ts' -o -name '*.js' -o -name '*.mjs' -o -name '*.cjs' \) \
-    -not -path './node_modules/*' -not -path './.next/*' -not -path './.git/*' -print0 2>/dev/null)
+    -not -path './node_modules/*' \
+    -not -path './.next/*' \
+    -not -path './.git/*' \
+    -not -path './.mknext-sync-backups/*' \
+    -not -path './.mknext-migrate-backups/*' \
+    -not -path './tools/oxlint/anti-slop/*' \
+    -print0 2>/dev/null)
 
   while IFS= read -r -d '' file; do
     if grep -q -E "$next_public_secret" "$file" 2>/dev/null; then return 1; fi
-  done < <(find . -type f -name '.env*' -not -name '.env.example' -not -path './node_modules/*' -print0 2>/dev/null)
+  done < <(find . -type f -name '.env*' \
+    -not -name '.env.example' \
+    -not -name '.env.*.example' \
+    -not -path './node_modules/*' \
+    -not -path './.mknext-sync-backups/*' \
+    -not -path './.mknext-migrate-backups/*' \
+    -print0 2>/dev/null)
 
-  if [[ -d .next/static ]] && grep -r -q -E "$secret_name|$next_public_secret" .next/static 2>/dev/null; then
+  if [[ -d .next/static ]] && grep -r -q -E "$static_secret_pattern" .next/static 2>/dev/null; then
     return 1
   fi
   return 0
@@ -72,16 +92,46 @@ check_workflow_permissions() {
     awk '
       /^[[:space:]]*#/ { next }
       /^[[:space:]]*$/ { next }
-      $0 ~ /permissions:[[:space:]]*/ && $0 !~ /^permissions:/ { bad=1; next }
       /^permissions:[[:space:]]*$/ { found=1; block=1; next }
       /^permissions:[[:space:]]+/ {
         found=1; value=$0; sub(/^permissions:[[:space:]]*/, "", value)
-        if (value !~ /^[{][[:space:]]*contents:[[:space:]]*(read|none)[[:space:]]*[}][[:space:]]*(#.*)?$/) bad=1
+        if (value ~ /^[{][[:space:]]*[}][[:space:]]*(#.*)?$/) {
+          top_empty=1
+        } else if (value !~ /^[{][[:space:]]*contents:[[:space:]]*(read|none)[[:space:]]*[}][[:space:]]*(#.*)?$/) {
+          bad=1
+        }
+        next
+      }
+      $0 ~ /permissions:[[:space:]]*/ && $0 !~ /^permissions:/ {
+        if (!top_empty) {
+          bad=1
+          next
+        }
+        if ($0 ~ /^[[:space:]]+permissions:[[:space:]]*$/) {
+          match($0, /^[[:space:]]+/)
+          job_perm_indent=RLENGTH
+          job_block=1
+          next
+        }
+        value=$0; sub(/.*permissions:[[:space:]]*/, "", value)
+        if (value !~ /^[{][[:space:]]*[a-z-]+:[[:space:]]*(read|none)([[:space:]]*,[[:space:]]*[a-z-]+:[[:space:]]*(read|none))*[[:space:]]*[}][[:space:]]*(#.*)?$/) {
+          bad=1
+        }
         next
       }
       block && /^[^[:space:]]/ { block=0 }
       block {
         if ($0 !~ /^[[:space:]]+(contents|pull-requests):[[:space:]]*(read|none|write)[[:space:]]*(#.*)?$/) bad=1
+        next
+      }
+      job_block {
+        match($0, /^[[:space:]]*/)
+        if (RLENGTH <= job_perm_indent) {
+          job_block=0
+        } else {
+          if ($0 !~ /^[[:space:]]+[a-z-]+:[[:space:]]*(read|none)[[:space:]]*(#.*)?$/) bad=1
+          next
+        }
       }
       END { if (!found || bad) exit 1 }
     ' "$wf" || return 1
@@ -90,7 +140,15 @@ check_workflow_permissions() {
 
 check_supply_chain_delay() {
   [[ -f pnpm-workspace.yaml ]] || return 1
-  grep -q -E '^minimumReleaseAge:[[:space:]]*4320([[:space:]]*#.*)?$' pnpm-workspace.yaml || return 1
+  awk '
+    /^minimumReleaseAge:[[:space:]]*[0-9]+([[:space:]]*#.*)?$/ {
+      val=$0
+      sub(/^minimumReleaseAge:[[:space:]]*/, "", val)
+      sub(/[[:space:]]*#.*$/, "", val)
+      if ((val + 0) >= 4320) ok=1
+    }
+    END { exit(ok ? 0 : 1) }
+  ' pnpm-workspace.yaml || return 1
   grep -q -E '^minimumReleaseAgeStrict:[[:space:]]*true([[:space:]]*#.*)?$' pnpm-workspace.yaml || return 1
 }
 

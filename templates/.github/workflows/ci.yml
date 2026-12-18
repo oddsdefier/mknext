@@ -33,6 +33,33 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Audit dependencies
         run: pnpm audit
+      - name: Verify supply-chain policy and tracked env hygiene
+        run: |
+          awk '
+            /^minimumReleaseAge:[[:space:]]*[0-9]+([[:space:]]*#.*)?$/ {
+              val=$0; sub(/^minimumReleaseAge:[[:space:]]*/, "", val); sub(/[[:space:]]*#.*$/, "", val)
+              if ((val + 0) >= 4320) age_ok=1
+            }
+            /^minimumReleaseAgeStrict:[[:space:]]*true([[:space:]]*#.*)?$/ { strict_ok=1 }
+            /^trustPolicy:[[:space:]]*no-downgrade([[:space:]]*#.*)?$/ { trust_ok=1 }
+            END { exit(age_ok && strict_ok && trust_ok ? 0 : 1) }
+          ' pnpm-workspace.yaml
+          while IFS= read -r -d '' file; do
+            case "$file" in
+              supabase/signing_keys.json|*/supabase/signing_keys.json|supabase/.temp/*|*/supabase/.temp/*)
+                printf 'Tracked sensitive Supabase file: %s\n' "$file" >&2
+                exit 1
+                ;;
+            esac
+            base=${file##*/}
+            case "$base" in
+              .env.example|.env.*.example) ;;
+              .env|.env.*)
+                printf 'Tracked sensitive env file: %s\n' "$file" >&2
+                exit 1
+                ;;
+            esac
+          done < <(git ls-files -z)
       - name: Scan Git history for secrets
         uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3
         env:
@@ -63,3 +90,9 @@ jobs:
       - run: pnpm knip
       - run: pnpm test:run
       - run: pnpm build
+      - name: Verify client build artifacts contain no server secrets
+        run: |
+          if [[ -d .next/static ]] && grep -r -q -E "(sb_secret_[A-Za-z0-9_-]{8,}|sbp_[a-f0-9]{20,}|sk_live_[A-Za-z0-9]{16,}|ghp_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----|postgres(ql)?://[^/[:space:]:@'\''\"]+:[^/[:space:]@'\''\"]+@|SUPABASE_SECRET_KEY|SUPABASE_SERVICE_ROLE_KEY|SUPABASE_SERVICE_KEY|SUPABASE_ADMIN_KEY|SUPABASE_ACCESS_TOKEN|DATABASE_URL|DIRECT_URL|POSTGRES_URL|POSTGRES_PRISMA_URL|createAdminClient|auth\.admin\.|NEXT_PUBLIC_[A-Za-z0-9_]*(SECRET|PASSWORD|PRIVATE_KEY|DATABASE_URL|POSTGRES_|TOKEN|API_KEY|SERVICE_ROLE|ADMIN_KEY))" .next/static; then
+            printf 'Detected server secret marker in .next/static\n' >&2
+            exit 1
+          fi

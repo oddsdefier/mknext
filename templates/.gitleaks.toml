@@ -2,3 +2,29 @@ title = "mknext Gitleaks configuration"
 
 [extend]
 useDefault = true
+
+[[rules]]
+id = "supabase-secret-key"
+description = "Supabase secret API key (sb_secret_)"
+regex = '''\bsb_secret_[A-Za-z0-9_-]{20,}\b'''
+keywords = ["sb_secret_"]
+
+[[rules]]
+id = "supabase-access-token"
+description = "Supabase personal access token (sbp_)"
+regex = '''\bsbp_[a-f0-9]{40}\b'''
+keywords = ["sbp_"]
+
+[[rules]]
+id = "postgres-connection-uri"
+description = "PostgreSQL connection URI with embedded credentials"
+regex = '''postgres(?:ql)?://[^\s:@'"]+:[^\s@'"]+@[^\s'"]+'''
+keywords = ["postgres://", "postgresql://"]
+
+[[rules.allowlists]]
+description = "Ignore local development and placeholder PostgreSQL URIs"
+regexes = [
+  '''postgres(?:ql)?://postgres:postgres@(?:localhost|127\.0\.0\.1|host\.docker\.internal)(?::\d+)?/''',
+  '''postgres(?:ql)?://(?:user|postgres):(?:password|pass|changeme|placeholder|YOUR_[A-Z_]+)@(?:localhost|127\.0\.0\.1|example\.com|db\.example\.com)''',
+  '''postgres(?:ql)?://[^/\s:@'"]+:<[^>]+>@''',
+]

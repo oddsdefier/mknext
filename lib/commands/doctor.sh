@@ -65,6 +65,20 @@ run_doctor() {
 
   if [[ "$status" == healthy && "$MKNEXT_DOCTOR_UPDATE" -eq 1 ]]; then
     if pnpm update --latest --save-exact --config.minimum-release-age-strict=true; then
+      if [[ -f "$PWD/package.json" && -f "$PWD/knip.json" ]]; then
+        local updated_knip
+        updated_knip=$(node --input-type=module - "$PWD/package.json" <<'NODE'
+import { readFile } from 'node:fs/promises';
+const data = JSON.parse(await readFile(process.argv[2], 'utf8'));
+const raw = data.devDependencies?.knip ?? data.dependencies?.knip ?? '';
+const clean = typeof raw === 'string' ? raw.replace(/^[~^]/, '') : '';
+if (/^\d+\.\d+\.\d+$/.test(clean)) process.stdout.write(clean);
+NODE
+        )
+        if [[ -n "$updated_knip" ]]; then
+          update_knip_schema "$PWD/knip.json" "$updated_knip"
+        fi
+      fi
       printf 'dependencies: updated\n'
       checks+=('Direct dependencies updated')
     else

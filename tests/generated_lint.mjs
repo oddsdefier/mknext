@@ -21,7 +21,7 @@ const files = [moduleFile, testFile, script, ...pages];
 // Use identical code to isolate the effect of each file override.
 const sample = `
 export default function first(values: ReadonlyArray<number>) {
-  return values.filter(x => x > 0)[0];
+  return values.filter(v => v > 0)[0];
 }
 function setup() { return true; }
 setup();

@@ -14,7 +14,8 @@ It targets macOS and Linux.
 - A **pin** is a fixed `X.Y.Z` version in `versions.env` used as a minimum-safe floor and offline fallback. Nothing installs a floating version.
 - A **release tag** is a `vX.Y.Z` git tag. `install.sh` and `update` clone the newest tag.
 - Cloudflare supplies `quality/*` through `@nkzw/oxlint-config`. Landmines adds twenty base rules and one audit rule.
-- An **anti-slop rule** is a custom Oxlint rule under `templates/tools/oxlint/anti-slop/`.
+- An **anti-slop rule** is a custom Oxlint rule under `templates/tools/oxlint/anti-slop/` (eleven rules total).
+- An **addon** is an opt-in module recorded under `addons=` in `.mknext` (currently `supabase` via `mknext add supabase` or `mknext create --supabase`).
 
 ## Rules that do not change
 
@@ -32,7 +33,8 @@ It targets macOS and Linux.
 ## Where things live
 
 - `bin/mknext` starts the command. It sources `versions.env` and every file in `lib/`.
-- `lib/commands/` has one file per command: create, sync, audit, ci, doctor, update, uninstall.
+- `lib/commands/` has one file per command: create, add, sync, audit, ci, doctor, update, uninstall.
+- `lib/addons/` holds optional stack modules (`supabase.sh`).
 - `lib/*-guard.sh` installs Claude and Codex hooks into a project.
 - `templates/` contains the files for generated apps.
 - `tests/*_test.sh` contains the test suite. Run `pnpm test`.
