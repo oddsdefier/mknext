@@ -66,6 +66,8 @@ assert.ok(data.scripts['lint:audit:app'].includes('--ignore-pattern'));
 assert.equal(data.scripts['lint:fix'], 'oxlint --fix .');
 assert.equal(data.scripts.format, 'oxfmt --check .');
 assert.equal(data.scripts.check, 'oxlint . && node verify.js');
+assert.equal(data.scripts.fix, 'ultracite fix');
+assert.equal(data.scripts['lint:doctor'], 'ultracite doctor');
 assert.deepEqual(data['lint-staged']['*.ts'], ['oxlint --fix', 'oxfmt --write']);
 assert.equal(data.devDependencies.oxlint, pins.OXlint_VERSION);
 assert.equal(data.devDependencies['oxlint-tsgolint'], pins.OXlint_TSGOLINT_VERSION);
@@ -91,6 +93,11 @@ NODE
 [[ -f "$test_dir/app/oxlint.config.ts" ]]
 [[ -f "$test_dir/app/oxlint.audit.config.ts" ]]
 [[ -f "$test_dir/app/tools/oxlint/anti-slop/index.ts" ]]
+[[ -f "$test_dir/app/scripts/lint-hook.mjs" ]]
+[[ -f "$test_dir/app/.claude/settings.json" ]]
+[[ -f "$test_dir/app/.codex/hooks.json" ]]
+[[ -f "$test_dir/app/.agents/hooks.json" ]]
+[[ -f "$test_dir/app/.pi/extensions/mknext-lint.js" ]]
 [[ ! -e "$test_dir/app/eslint.config.mjs" ]]
 [[ ! -e "$test_dir/app/.prettierrc.json" ]]
 rg -q '^/\.mknext-migrate-backups/$' "$test_dir/app/.gitignore"
@@ -127,6 +134,10 @@ printf 'export default [];\n' >"$test_dir/failure/eslint.config.mjs"
 cmp -s "$test_dir/package.before.json" "$test_dir/failure/package.json"
 [[ -f "$test_dir/failure/eslint.config.mjs" ]]
 [[ ! -e "$test_dir/failure/oxlint.config.ts" ]]
+[[ ! -e "$test_dir/failure/.claude" ]]
+[[ ! -e "$test_dir/failure/.codex" ]]
+[[ ! -e "$test_dir/failure/.agents" ]]
+[[ ! -e "$test_dir/failure/.pi" ]]
 
 mkdir "$test_dir/format-failure"
 cp "$test_dir/package.before.json" "$test_dir/format-failure/package.json"
@@ -168,6 +179,8 @@ import { readFile } from 'node:fs/promises';
 const custom = JSON.parse(await readFile(process.argv[2], 'utf8'));
 assert.equal(custom.scripts.lint, 'oxlint .');
 assert.equal(custom.scripts['lint:audit'], undefined);
+assert.equal(custom.scripts.fix, undefined);
+assert.equal(custom.scripts['lint:doctor'], undefined);
 for (const name of ['@cloudflare/oxlint-config', '@interfere/landmines', 'oxlint-tsgolint', 'ultracite']) {
   assert.equal(custom.devDependencies[name], undefined, `unexpected ${name}`);
 }

@@ -259,6 +259,7 @@ See [Contributing](docs/CONTRIBUTING.md) for the full release steps.
 
 ## More docs
 
+- [Agent guide](docs/mknext.md)
 - [Specification](docs/SPEC.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Contributing](docs/CONTRIBUTING.md)

@@ -46,7 +46,7 @@ set -o errexit
   exit 1
 }
 for rule in \
-  'landmines-testing(no-test-doubles)' \
+  'landmines(no-test-doubles)' \
   'quality(no-conditional-empty-object-spread)' \
   'anti-slop(no-unknown-parameters)' \
   'anti-slop(no-utc-today-slice)' \
@@ -97,9 +97,9 @@ set -o errexit
   printf 'FAIL: non-exempt module mocking passed linting\n' >&2
   exit 1
 }
-doubles_count=$(grep -c 'landmines-testing(no-test-doubles)' <<<"$alias_output")
+doubles_count=$(grep -c 'landmines(no-test-doubles)' <<<"$alias_output")
 [[ $doubles_count -eq 5 ]] || {
-  printf 'FAIL: expected 5 landmines-testing(no-test-doubles) reports, got %s\n%s\n' "$doubles_count" "$alias_output" >&2
+  printf 'FAIL: expected 5 landmines(no-test-doubles) reports, got %s\n%s\n' "$doubles_count" "$alias_output" >&2
   exit 1
 }
 if grep -Fq 'anti-slop(no-module-mocking)' <<<"$alias_output"; then
@@ -134,8 +134,8 @@ spy_count=$(grep -c 'anti-slop(no-module-mocking)' <<<"$spy_output")
   printf 'FAIL: expected 6 anti-slop(no-module-mocking) reports, got %s\n%s\n' "$spy_count" "$spy_output" >&2
   exit 1
 }
-if grep -Fq 'landmines-testing(no-test-doubles)' <<<"$spy_output"; then
-  printf 'FAIL: Vitest spy module mocking duplicated landmines-testing(no-test-doubles)\n%s\n' "$spy_output" >&2
+if grep -Fq 'landmines(no-test-doubles)' <<<"$spy_output"; then
+  printf 'FAIL: Vitest spy module mocking duplicated landmines(no-test-doubles)\n%s\n' "$spy_output" >&2
   exit 1
 fi
 
@@ -171,6 +171,14 @@ cat >"$test_dir/valid.ts" <<'TS'
 declare const source: string;
 // WARNING: SAFETY: The consumer accepts text or numbers.
 export const value = source as string | number;
+// SAFETY: Plain safety prefix is also allowed.
+export const other = source as string | number;
+export const isBrowser = typeof window !== 'undefined';
+export function isText(input: string | number): input is string {
+  return typeof input === 'string';
+}
+const schema = { fields: { id: 1 } };
+export const count = schema.fields.id;
 
 export function parse(cause: unknown) {
   return cause instanceof Error ? cause.message : String(cause);
@@ -178,6 +186,35 @@ export function parse(cause: unknown) {
 TS
 
 (cd "$root_dir" && node_modules/.bin/oxlint --config "$config" "$test_dir/valid.ts")
+
+cat >"$test_dir/shape-and-safety.tsx" <<'TSX'
+declare const source: string;
+declare const schema: { fields: number };
+// SAFETY:
+export const emptySafety = source as string | number;
+export const userShape = 1;
+export const borrowed = (schema as { fields: number } & Record<'shape', number>).shape;
+export function Icon() {
+  return <svg shapeRendering="auto" />;
+}
+TSX
+set +o errexit
+shape_output=$(cd "$root_dir" && node_modules/.bin/oxlint --config "$config" "$test_dir/shape-and-safety.tsx" 2>&1)
+shape_status=$?
+set -o errexit
+[[ $shape_status -ne 0 ]] || {
+  printf 'FAIL: shape/empty-safety fixture passed linting\n' >&2
+  exit 1
+}
+grep -Fq 'anti-slop(require-safety-comment-for-type-assertion)' <<<"$shape_output" || {
+  printf 'FAIL: empty SAFETY comment was accepted\n%s\n' "$shape_output" >&2
+  exit 1
+}
+shape_count=$(grep -c 'anti-slop(no-shape-in-symbol-names)' <<<"$shape_output")
+[[ $shape_count -eq 1 ]] || {
+  printf 'FAIL: expected 1 anti-slop(no-shape-in-symbol-names) report (userShape only), got %s\n%s\n' "$shape_count" "$shape_output" >&2
+  exit 1
+}
 
 mkdir -p "$test_dir/typed"
 cat >"$test_dir/typed/tsconfig.json" <<'JSON'
@@ -217,5 +254,47 @@ for rule in \
     exit 1
   fi
 done
+
+cat >"$test_dir/landmines-v4-app.tsx" <<'TSX'
+export function BadContainer() {
+  void Promise.resolve(1).catch(() => {});
+  return <div className="@container @md:flex" />;
+}
+TSX
+
+cat >"$test_dir/landmines-v4.test.ts" <<'TS'
+import { describe, expect, it } from 'vitest';
+
+describe('landmines 0.4 rules', () => {
+  it('flags conditional expect once', () => {
+    const ok = true;
+    if (ok) {
+      expect(ok).toBe(true);
+    }
+  });
+});
+TS
+
+set +o errexit
+v4_output=$(cd "$root_dir" && node_modules/.bin/oxlint --config "$config" "$test_dir/landmines-v4-app.tsx" "$test_dir/landmines-v4.test.ts" 2>&1)
+v4_status=$?
+set -o errexit
+[[ $v4_status -ne 0 ]] || {
+  printf 'FAIL: landmines 0.4 violations passed linting\n' >&2
+  exit 1
+}
+for rule in \
+  'landmines(no-silent-catch)' \
+  'landmines(no-self-container-query)' \
+  'landmines(no-conditional-expect)'; do
+  grep -Fq "$rule" <<<"$v4_output" || {
+    printf 'FAIL: %s was not reported\n%s\n' "$rule" "$v4_output" >&2
+    exit 1
+  }
+done
+if grep -Fq 'vitest(no-conditional-expect)' <<<"$v4_output"; then
+  printf 'FAIL: conditional expect duplicated vitest(no-conditional-expect)\n%s\n' "$v4_output" >&2
+  exit 1
+fi
 
 printf 'PASS: anti-slop rules enforce reviewed behavior\n'

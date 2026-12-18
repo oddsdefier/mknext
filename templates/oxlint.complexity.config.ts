@@ -5,7 +5,7 @@ import baseConfig from './oxlint.config.ts';
 
 const base: OxlintConfig = baseConfig;
 const complexityOff: NonNullable<OxlintOverride['rules']> = { 'eslint/complexity': 'off' };
-const overrides: Array<OxlintOverride> = [];
+const overrides: OxlintOverride[] = [];
 for (const override of base.overrides ?? []) {
   const rule = override.rules?.['eslint/complexity'] ?? override.rules?.complexity;
   if (rule !== 'off' && rule !== 'allow' && rule !== 0) {

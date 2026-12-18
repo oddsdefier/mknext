@@ -167,7 +167,7 @@ function isFrameworkObject(sourceCode: SourceCode, initial: ESTree.Expression): 
   });
 }
 
-// Mirror `landmines-testing/no-test-doubles` `jestFramework` so the two rules partition cleanly.
+// Mirror `landmines/no-test-doubles` `jestFramework` so the two rules partition cleanly.
 function isJestFrameworkCallee(sourceCode: SourceCode, callee: ESTree.Expression): boolean {
   const target = resolveConstant(sourceCode, callee);
   if (target.type !== 'MemberExpression') return false;
@@ -299,13 +299,13 @@ function isExemptedSpyModuleMock(sourceCode: SourceCode, call: ESTree.CallExpres
   );
 }
 
-/** Ban Vitest observation-only module mocking exempted by `landmines-testing/no-test-doubles`. */
+/** Ban Vitest observation-only module mocking exempted by `landmines/no-test-doubles`. */
 export const noModuleMockingRule = defineRule({
   meta: {
     type: 'problem',
     docs: {
       description:
-        'Disallow Vitest `{ spy: true }` module mocking calls (`mock` and `doMock`) exempted by `landmines-testing/no-test-doubles`; inject real dependencies instead.',
+        'Disallow Vitest `{ spy: true }` module mocking calls (`mock` and `doMock`) exempted by `landmines/no-test-doubles`; inject real dependencies instead.',
     },
     messages: {
       moduleMock:

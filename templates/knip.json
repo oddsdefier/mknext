@@ -3,6 +3,8 @@
   "ignoreIssues": {
     "oxlint.audit.config.ts": ["files"],
     "doctor.config.ts": ["files"],
+    ".pi/extensions/mknext-lint.js": ["files"],
+    "scripts/lint-hook.mjs": ["files"],
     "tools/oxlint/anti-slop/**": ["exports", "types"]
   },
   "ignoreExportsUsedInFile": true,

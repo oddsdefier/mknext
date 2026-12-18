@@ -66,6 +66,9 @@ if (doctorConfig.includes("from 'react-doctor'")) {
 }
 if (packageData.devDependencies.knip !== '6.56.0') throw new Error('Knip is not pinned');
 if (packageData.scripts.knip !== 'knip') throw new Error('Knip command is missing');
+if (oxfmtConfig.$schema !== './node_modules/oxfmt/configuration_schema.json') {
+  throw new Error('Oxfmt config is missing schema reference');
+}
 if (oxfmtConfig.sortTailwindcss.stylesheet !== './app/globals.css') {
   throw new Error('Oxfmt does not use the Tailwind CSS v4 stylesheet');
 }
@@ -97,7 +100,16 @@ if (!gitignore.includes('node_modules')) throw new Error('generated .gitignore i
 for (const heading of ['## Design', '## Debugging', '## Review', '## Completion report']) {
   if (!agents.includes(heading)) throw new Error(`AGENTS.md lacks ${heading}`);
 }
+if (!agents.includes('docs/mknext.md')) throw new Error('AGENTS.md lacks docs/mknext.md pointer');
 if (!context.includes('# Project context')) throw new Error('CONTEXT.md is missing');
+const mknextGuide = await readFile(path.join(appDirectory, 'docs/mknext.md'), 'utf8');
+if (!mknextGuide.includes('## 1. Set up a project')) {
+  throw new Error('docs/mknext.md is missing');
+}
+const mknextSkill = await readFile(path.join(appDirectory, '.agents/skills/mknext/SKILL.md'), 'utf8');
+if (!mknextSkill.includes('name: mknext') || !mknextSkill.includes('## 1. Set up a project')) {
+  throw new Error('.agents/skills/mknext/SKILL.md is missing required frontmatter or self-contained body');
+}
 if (gitignore.includes('/docs/**')) throw new Error('generated app ignores project documentation');
 if (page !== 'export default function Page() { return <main>Hello</main>; }\n') {
   throw new Error('generated app was not formatted');
@@ -108,7 +120,7 @@ NODE
 ln -s "$root_dir/node_modules" "$test_dir/node_modules"
 (
   cd "$test_dir/app"
-  node --run lint -- oxlint.config.ts oxlint.audit.config.ts oxlint.complexity.config.ts
+  node --run lint -- oxlint.config.ts oxlint.audit.config.ts oxlint.complexity.config.ts scripts/lint-hook.mjs
   node --run lint -- --print-config >"$test_dir/base.json"
   node --run lint:complexity -- --print-config >"$test_dir/complexity.json"
   node --run lint:audit -- --print-config >"$test_dir/audit.json"
@@ -135,8 +147,66 @@ assert.equal(base.rules['unicorn/prefer-array-find'], 'allow');
 assert.equal(audit.rules['unicorn/prefer-array-find'], 'allow');
 assert.equal(base.rules['typescript/prefer-find'], 'deny');
 assert.equal(audit.rules['typescript/prefer-find'], 'deny');
-assert.deepEqual(base.rules['typescript/array-type'], ['deny', { default: 'generic' }]);
-assert.deepEqual(base.rules['no-warning-comments'], ['deny', { terms: ['@nocommit'] }]);
+assert.deepEqual(base.rules['typescript/array-type'], ['deny', { default: 'array-simple' }]);
+assert.deepEqual(base.rules['no-warning-comments'], [
+  'deny',
+  { decoration: ['*'], location: 'anywhere', terms: ['todo', 'fixme', 'xxx', '@todo', '@nocommit'] },
+]);
+assert.equal(base.rules['default-case'], 'allow');
+assert.deepEqual(base.rules['typescript/switch-exhaustiveness-check'], [
+  'deny',
+  {
+    allowDefaultCaseForExhaustiveSwitch: true,
+    considerDefaultExhaustiveForUnions: false,
+    requireDefaultForNonUnion: true,
+  },
+]);
+assert.equal(base.rules['capitalized-comments'], 'allow');
+assert.equal(base.rules['import/no-namespace'], 'allow');
+assert.equal(base.rules['unicorn/prefer-top-level-await'], 'allow');
+assert.equal(base.rules['typescript/consistent-indexed-object-style'], 'allow');
+assert.equal(base.rules['unicorn/no-immediate-mutation'], 'allow');
+assert.equal(base.rules['promise/prefer-await-to-callbacks'], 'allow');
+assert.ok(!base.rules['quality/no-array-filter-map'] || base.rules['quality/no-array-filter-map'] === 'allow');
+assert.ok(!base.rules['quality/no-reduce-accumulator-copy'] || base.rules['quality/no-reduce-accumulator-copy'] === 'allow');
+assert.equal(base.rules['typescript/prefer-reduce-type-parameter'], 'allow');
+assert.equal(base.rules['react/no-direct-mutation-state'], 'deny');
+assert.deepEqual(base.rules['react/jsx-no-target-blank'], ['deny', { forms: true }]);
+assert.deepEqual(base.rules['react/jsx-curly-brace-presence'], ['warn', { props: 'never', children: 'ignore' }]);
+assert.deepEqual(base.rules['unicorn/text-encoding-identifier-case'], ['deny', { withDash: true }]);
+assert.equal(base.rules['no-unused-vars'][1].ignoreUsingDeclarations, true);
+assert.equal(base.rules['no-unused-vars'][1].fix.imports, 'off');
+assert.deepEqual(base.rules['landmines/no-comments'], ['deny', { allow: ['WARNING', 'SAFETY'] }]);
+for (const rule of [
+  'landmines/no-clipboard-read-text',
+  'landmines/no-cold-import-in-test',
+  'landmines/no-cold-start-in-test',
+  'landmines/no-conditional-expect',
+  'landmines/no-elapsed-time-bound',
+  'landmines/no-explicit-return-types',
+  'landmines/no-fixed-sleep',
+  'landmines/no-flake-masking',
+  'landmines/no-imported-mutation',
+  'landmines/no-parameter-branch',
+  'landmines/no-project-max-workers',
+  'landmines/no-self-container-query',
+  'landmines/no-shared-signal',
+  'landmines/no-silent-catch',
+  'landmines/no-stale-render-assertion',
+  'landmines/no-styling-class-assertion',
+  'landmines/no-test-doubles',
+  'landmines/no-unsignaled-poll',
+  'landmines/strict-msw',
+]) {
+  assert.equal(base.rules[rule], 'deny', `expected ${rule} to be deny`);
+}
+assert.equal(base.rules['sort-vars'], 'allow');
+assert.equal(audit.rules['sort-vars'], 'allow');
+assert.equal(audit.rules['landmines/no-inline-hex-encoding'], 'warn');
+assert.equal(audit.rules['typescript/prefer-readonly-parameter-types'], 'allow');
+assert.equal(audit.rules['sort-imports'], 'allow');
+assert.equal(audit.rules['sort-keys'], 'allow');
+assert.equal(audit.rules['react/forward-ref-uses-ref'], 'allow');
 assert.equal(base.rules['unicorn/new-for-builtins'], 'deny');
 assert.equal(base.rules['unicorn/no-this-assignment'], 'deny');
 assert.equal(base.rules['nextjs/no-page-custom-font'], 'allow');
@@ -189,11 +259,13 @@ const baseTestOverrides = base.overrides.filter(
 );
 assert.equal(baseTestOverrides.at(-2)?.rules['vitest/prefer-to-be-truthy'], 'allow');
 assert.equal(baseTestOverrides.at(-2)?.rules['vitest/no-commented-out-tests'], 'allow');
+assert.equal(baseTestOverrides.at(-2)?.rules['vitest/no-conditional-expect'], 'allow');
 assert.deepEqual(baseTestOverrides.at(-2)?.rules['no-empty-function'], [
   'warn',
   { allow: ['arrowFunctions', 'functions', 'methods'] },
 ]);
-assert.equal(baseTestOverrides.at(-1)?.rules['vitest/consistent-test-it'], 'warn');
+assert.equal(baseTestOverrides.at(-2)?.rules['vitest/consistent-test-it'], 'warn');
+assert.equal(baseTestOverrides.at(-1)?.rules['anti-slop/no-ai-prose-tells'], 'allow');
 const auditTestOverride = audit.overrides.find(
   override => JSON.stringify(override.files) === JSON.stringify(testScope(base)) && 'vitest/expect-expect' in override.rules,
 );

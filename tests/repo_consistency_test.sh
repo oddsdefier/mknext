@@ -30,6 +30,8 @@ fi
 
 # These files ship to generated projects and stay in use here. Keep one copy.
 shared_files=(
+  .agents/skills/mknext/SKILL.md
+  docs/mknext.md
   scripts/git-hooks/config.sh
   scripts/git-hooks/lib.sh
   scripts/git-hooks/commit-msg.sh
@@ -46,6 +48,16 @@ for file in "${shared_files[@]}"; do
     exit 1
   }
 done
+
+node --input-type=module <<'NODE'
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+const guide = readFileSync('docs/mknext.md', 'utf-8');
+const skill = readFileSync('.agents/skills/mknext/SKILL.md', 'utf-8');
+const match = /^---\n[\s\S]*?\n---\n\n([\s\S]*)$/.exec(skill);
+assert.ok(match, 'SKILL.md is missing valid YAML frontmatter');
+assert.equal(match[1], guide, 'SKILL.md body drifted from docs/mknext.md');
+NODE
 
 rg -q '^  macos:$' .github/workflows/ci.yml || {
   printf 'FAIL: repository CI does not test macOS\n' >&2

@@ -185,6 +185,7 @@ run_audit() {
     if has_codex_dir; then
       install_codex_guard
     fi
+    install_agent_lint_hooks
     return 0
   fi
 
@@ -259,6 +260,13 @@ run_audit() {
     suggestions+=('  (Scans packages before npm or pnpm installs them)')
   fi
 
+  if verify_agent_lint_hooks; then
+    checks+=('Agent Lint Hooks: Write-level lint hooks active (.claude, .codex, .agents, .pi)')
+  else
+    problems+=('Agent Lint Hooks: Missing write-level lint hooks (run "mknext sync" or "mknext audit --setup-safe-install")')
+    failed=1
+  fi
+
   if claude_guard_requested; then
     if ! claude_guard_dependencies_available; then
       suggestions+=('Claude Environment Guard: Install jq and realpath, plus bwrap and socat on Linux, then run "mknext sync"')
@@ -304,6 +312,20 @@ run_audit() {
       log_error 'Security checks failed. Fix the issues above.'
     fi
     printf '\n'
+  elif ((MKNEXT_QUIET == 0)); then
+    for check in "${checks[@]}"; do
+      printf 'PASS: %s\n' "$check"
+    done
+    for prob in "${problems[@]}"; do
+      printf 'FAIL: %s\n' "$prob" >&2
+    done
+    for sugg in "${suggestions[@]}"; do
+      printf 'INFO: %s\n' "$sugg"
+    done
+  elif ((failed != 0)); then
+    for prob in "${problems[@]}"; do
+      log_error "$prob"
+    done
   fi
 
   ((failed == 0))

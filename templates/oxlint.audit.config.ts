@@ -6,7 +6,7 @@ import baseConfig from './oxlint.config.ts';
 
 const findTestFiles = () => {
   for (const override of baseConfig.overrides) {
-    if (Object.hasOwn(override.rules, 'vitest/consistent-test-it')) {
+    if (Object.hasOwn(override.rules, 'anti-slop/no-ai-prose-tells')) {
       return override.files;
     }
   }
@@ -22,13 +22,22 @@ const NEXT_ROUTE_DEFAULT_EXPORT_FILES = [
 
 const OBSOLETE_STACK_RULES = {
   'react/forbid-component-props': 'off',
+  'react/forward-ref-uses-ref': 'off',
   'react/jsx-filename-extension': 'off',
   'react/jsx-no-literals': 'off',
 } satisfies OxlintConfig['rules'];
 
 const BASE_ERROR_AND_FORMATTER_CONFLICTS = {
+  'import/exports-last': 'off',
+  'import/extensions': 'off',
+  'import/group-exports': 'off',
+  'import/named': 'off',
+  'sort-imports': 'off',
+  'sort-keys': 'off',
+  'sort-vars': 'off',
   'typescript/explicit-function-return-type': 'off',
   'typescript/explicit-module-boundary-types': 'off',
+  'typescript/prefer-readonly-parameter-types': 'off',
   'unicorn/number-literal-case': 'off',
   'vitest/require-test-timeout': 'off',
 } satisfies OxlintConfig['rules'];
@@ -81,10 +90,6 @@ const OXLINT_FALSE_POSITIVE_RULES = {
 } satisfies OxlintConfig['rules'];
 
 const RESTORED_AUDIT_RULES = {
-  'import/exports-last': 'warn',
-  'import/extensions': 'warn',
-  'import/group-exports': 'warn',
-  'import/max-dependencies': 'warn',
   'import/no-dynamic-require': 'warn',
   'import/unambiguous': 'warn',
   'jsx-a11y/no-autofocus': 'warn',
@@ -94,13 +99,9 @@ const RESTORED_AUDIT_RULES = {
   'no-implicit-coercion': 'warn',
   'no-negated-condition': 'warn',
   'oxc/no-map-spread': 'warn',
-  'react/forward-ref-uses-ref': 'warn',
   'react/jsx-boolean-value': 'warn',
   'react/jsx-props-no-spreading': 'warn',
   'react/no-multi-comp': 'warn',
-  'sort-imports': 'warn',
-  'sort-keys': 'warn',
-  'typescript/prefer-readonly-parameter-types': 'warn',
   'typescript/require-await': 'warn',
   'unicorn/explicit-length-check': 'warn',
   'unicorn/max-nested-calls': 'warn',
@@ -136,7 +137,6 @@ const ULTRACITE_VITEST_RULES = [
   'vitest/max-expects',
   'vitest/max-nested-describe',
   'vitest/no-alias-methods',
-  'vitest/no-conditional-expect',
   'vitest/no-conditional-tests',
   'vitest/no-disabled-tests',
   'vitest/no-duplicate-hooks',
@@ -190,7 +190,9 @@ for (const rule of ULTRACITE_VITEST_RULES) {
 }
 
 const TUNED_AUDIT_RULES = {
-  'import/no-unassigned-import': ['warn', { allow: ['server-only', '**/*.css'] }],
+  'import/max-dependencies': ['warn', { ignoreTypeImports: true }],
+  'import/no-unassigned-import': ['warn', { allow: ['server-only', 'client-only', '**/*.css'] }],
+  'landmines/no-inline-hex-encoding': 'warn',
   'no-magic-numbers': [
     'warn',
     {
@@ -254,15 +256,46 @@ const config = defineConfig({
       },
     },
     {
-      files: ['types/**/*.d.ts', './vitest.setup.ts'],
+      files: ['types/**/*.d.ts', './vitest.setup.ts', 'src/vitest.setup.ts'],
       rules: {
         'import/no-unassigned-import': 'off',
+      },
+    },
+    {
+      files: ['./instrumentation-client.{js,ts}', 'src/instrumentation-client.{js,ts}'],
+      rules: {
+        'import/unambiguous': 'off',
+      },
+    },
+    {
+      files: ['components/ui/**', 'src/components/ui/**'],
+      rules: {
+        'react/jsx-props-no-spreading': 'off',
+        'react/no-multi-comp': 'off',
+        'react/only-export-components': 'off',
+      },
+    },
+    {
+      files: ['scripts/**'],
+      rules: {
+        'unicorn/no-process-exit': 'off',
       },
     },
     {
       files: TEST_FILES,
       rules: {
         ...TEST_OVERRIDE_VITEST_RULES,
+        'max-lines': ['warn', 600],
+        'max-statements': ['warn', 30],
+        'no-magic-numbers': 'off',
+        'vitest/prefer-expect-assertions': [
+          'warn',
+          {
+            onlyFunctionsWithAsyncKeyword: true,
+            onlyFunctionsWithExpectInCallback: true,
+            onlyFunctionsWithExpectInLoop: true,
+          },
+        ],
         'vitest/valid-expect': ['error', { maxArgs: 2 }],
       },
     },

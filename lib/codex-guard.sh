@@ -2,7 +2,18 @@
 
 has_codex_dir() {
   local target_dir=${1:-"$PWD"}
-  [[ -d "$target_dir/.codex" ]]
+  local codex_dir="$target_dir/.codex"
+  local entries
+  [[ -d "$codex_dir" ]] || return 1
+  if [[ -L "$codex_dir" ]]; then
+    return 0
+  fi
+  entries=$(ls -A "$codex_dir" 2>/dev/null || true)
+  if [[ "$entries" == 'hooks.json' ]]; then
+    ! node "$ROOT_DIR/lib/merge-agent-lint-hooks.mjs" --is-codex-lint-only "$codex_dir/hooks.json"
+    return
+  fi
+  return 0
 }
 
 install_codex_guard() {
