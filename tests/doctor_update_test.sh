@@ -48,6 +48,7 @@ cmp -s "$test_dir/pnpm-workspace.before.yaml" "$test_dir/app/pnpm-workspace.yaml
 [[ "$(node -p "require('$test_dir/app/package.json').dependencies.next")" == '99.0.0' ]]
 [[ "$(node -p "require('$test_dir/app/package.json').devDependencies.knip")" == '99.0.0' ]]
 [[ "$(node -p "require('$test_dir/app/package.json').optionalDependencies['test-optional']")" == '99.0.0' ]]
+[[ "$(node -p "require('$test_dir/app/knip.json').\$schema")" == 'https://unpkg.com/knip@99.0.0/schema.json' ]]
 rg -q '^pnpm update --latest --save-exact --config.minimum-release-age-strict=true$' "$check_log"
 
 cp "$test_dir/app/package.json" "$test_dir/package.before-failure.json"

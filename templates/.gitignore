@@ -30,8 +30,20 @@ yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 
-# env files (can opt-in for committing if needed)
+# env files (allow committed examples only)
 .env*
+!.env.example
+!.env.*.example
+
+# supabase local state and dumps
+/supabase/.temp/
+/supabase/.branches/
+supabase/signing_keys.json
+*.dump
+
+# playwright
+/playwright-report/
+/test-results/
 
 # vercel
 .vercel

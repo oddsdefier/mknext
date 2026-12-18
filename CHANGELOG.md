@@ -1,5 +1,11 @@
 # mknext
 
+## 1.7.0
+
+### Minor Changes
+
+- Harden Next.js, React, TypeScript, Oxlint, Vitest, and security defaults, improve safe version resolution and sync preservation, and add the opt-in Supabase addon (`mknext add supabase` and `mknext create --supabase`).
+
 ## 1.6.0
 
 ### Minor Changes

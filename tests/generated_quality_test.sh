@@ -55,6 +55,52 @@ if (packageData.engines?.node !== '^22.22.2 || >=24.15.0') throw new Error('gene
 if (tsconfig.compilerOptions.allowImportingTsExtensions !== true) {
   throw new Error('TypeScript does not allow tool source imports');
 }
+if (tsconfig.compilerOptions.target !== 'ES2022') throw new Error('tsconfig target should be ES2022');
+for (const flag of [
+  'noUncheckedIndexedAccess',
+  'verbatimModuleSyntax',
+  'noImplicitOverride',
+  'noFallthroughCasesInSwitch',
+  'erasableSyntaxOnly',
+]) {
+  if (tsconfig.compilerOptions[flag] !== true) throw new Error(`tsconfig missing ${flag}`);
+}
+if (!tsconfig.exclude.includes('supabase')) throw new Error('tsconfig does not exclude supabase');
+const nextConfig = await readFile(path.join(appDirectory, 'next.config.ts'), 'utf8');
+for (const expected of ['poweredByHeader: false', 'typedRoutes: true', 'X-Content-Type-Options', 'X-Frame-Options']) {
+  if (!nextConfig.includes(expected)) throw new Error(`next.config.ts missing ${expected}`);
+}
+for (const doctorRule of [
+  'react-doctor/nextjs-no-redirect-in-try-catch',
+  'react-doctor/nextjs-no-use-search-params-without-suspense',
+  'react-doctor/auth-token-in-web-storage',
+  'react-doctor/no-secrets-in-client-code',
+  'react-doctor/raw-sql-injection-risk',
+  'src/components/ui/**',
+  'supabase/functions/**',
+]) {
+  if (!doctorConfig.includes(doctorRule)) throw new Error(`doctor.config.ts missing ${doctorRule}`);
+}
+if (packageData.dependencies['server-only'] !== '0.0.1') throw new Error('server-only is not pinned');
+for (const testDep of [
+  '@testing-library/react',
+  '@testing-library/dom',
+  '@testing-library/jest-dom',
+  '@testing-library/user-event',
+  '@vitest/coverage-v8',
+]) {
+  if (!packageData.devDependencies[testDep]) throw new Error(`Missing test dependency ${testDep}`);
+}
+if (packageData.scripts['test:coverage'] !== 'vitest run --coverage') {
+  throw new Error('missing test:coverage script');
+}
+await readFile(path.join(appDirectory, 'vitest.setup.ts'));
+await readFile(path.join(appDirectory, 'vitest.server-only.ts'));
+await readFile(path.join(appDirectory, '.env.example'));
+const vitestConfig = await readFile(path.join(appDirectory, 'vitest.config.ts'), 'utf8');
+if (!vitestConfig.includes("name: 'server'") || !vitestConfig.includes("name: 'client'")) {
+  throw new Error('vitest.config.ts missing server/client projects');
+}
 if (!layout.includes('export const metadata')) {
   throw new Error('root layout has no metadata for search previews');
 }
@@ -75,6 +121,9 @@ if (oxfmtConfig.sortTailwindcss.stylesheet !== './app/globals.css') {
 if (JSON.stringify(oxfmtConfig.sortTailwindcss.functions) !== JSON.stringify(['cn', 'cva'])) {
   throw new Error('Oxfmt does not sort classes in project class helpers');
 }
+if (!oxfmtConfig.sortImports?.internalPattern?.includes('@/')) {
+  throw new Error('Oxfmt does not configure sortImports for @/ aliases');
+}
 if (packageData.dependencies.cnfast !== '0.2.0') throw new Error('cnfast is not pinned');
 for (const dependency of ['cn', 'clsx', 'tailwind-merge']) {
   if (dependency in packageData.dependencies || dependency in packageData.devDependencies) {
@@ -93,8 +142,9 @@ if (JSON.stringify(knipConfig.ignoreDependencies) !== JSON.stringify([
   '@hugeicons/core-free-icons',
   '@hugeicons/react',
   'react-grab',
+  'server-only',
 ])) {
-  throw new Error('Knip does not match the unused Hugeicons preset packages');
+  throw new Error('Knip does not match the managed ignoreDependencies list');
 }
 if (!gitignore.includes('node_modules')) throw new Error('generated .gitignore is missing');
 for (const heading of ['## Design', '## Debugging', '## Review', '## Completion report']) {
@@ -202,6 +252,26 @@ for (const rule of [
 }
 assert.equal(base.rules['sort-vars'], 'allow');
 assert.equal(audit.rules['sort-vars'], 'allow');
+assert.equal(base.rules['nextjs/no-async-client-component'], 'deny');
+assert.equal(base.rules['no-script-url'], 'deny');
+for (const a11yRule of [
+  'jsx_a11y/aria-props',
+  'jsx_a11y/aria-proptypes',
+  'jsx_a11y/aria-unsupported-elements',
+  'jsx_a11y/role-has-required-aria-props',
+  'jsx_a11y/role-supports-aria-props',
+]) {
+  assert.equal(base.rules[a11yRule], 'deny', `expected ${a11yRule} to be deny`);
+}
+assert.equal(base.rules['no-restricted-imports'][0], 'deny');
+for (const antiSlopRule of [
+  'anti-slop/no-server-import-in-client',
+  'anti-slop/no-service-role-in-client',
+  'anti-slop/no-supabase-server-get-session',
+  'anti-slop/require-supabase-error-check',
+]) {
+  assert.equal(base.rules[antiSlopRule], 'deny', `expected ${antiSlopRule} to be deny`);
+}
 assert.equal(audit.rules['landmines/no-inline-hex-encoding'], 'warn');
 assert.equal(audit.rules['typescript/prefer-readonly-parameter-types'], 'allow');
 assert.equal(audit.rules['sort-imports'], 'allow');

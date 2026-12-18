@@ -79,16 +79,78 @@ sync_copy_template() {
   cp "$ROOT_DIR/templates/$relative_path" "$destination"
 }
 
+sync_copy_template_if_missing() {
+  local relative_path=$1
+  local destination="$PWD/$relative_path"
+
+  sync_assert_local_path "$relative_path"
+  if [[ -e "$destination" ]]; then
+    return 0
+  fi
+  if ((MKNEXT_SYNC_DRY_RUN == 1)); then
+    log_info "DRY RUN sync (add if missing): $relative_path"
+    return 0
+  fi
+
+  sync_backup_file "$relative_path"
+  mkdir -p "$(dirname "$destination")"
+  cp "$ROOT_DIR/templates/$relative_path" "$destination"
+}
+
+sync_merge_knip_config() {
+  local destination="$PWD/knip.json"
+  sync_assert_local_path knip.json
+  if [[ ! -f "$destination" ]]; then
+    sync_copy_template knip.json
+    return 0
+  fi
+  if ((MKNEXT_SYNC_DRY_RUN == 1)); then
+    log_info 'DRY RUN sync: merge managed defaults into knip.json'
+    return 0
+  fi
+  sync_backup_file knip.json
+  node --input-type=module - "$ROOT_DIR/templates/knip.json" "$destination" <<'NODE'
+import { readFile, writeFile } from 'node:fs/promises';
+
+const [templatePath, targetPath] = process.argv.slice(2);
+const template = JSON.parse(await readFile(templatePath, 'utf8'));
+const current = JSON.parse(await readFile(targetPath, 'utf8'));
+
+const unionStrings = (existing, managed) => {
+  const list = Array.isArray(existing) ? [...existing] : [];
+  for (const item of Array.isArray(managed) ? managed : []) {
+    if (!list.includes(item)) list.push(item);
+  }
+  return list;
+};
+
+const merged = { ...template, ...current };
+if (template.ignore) merged.ignore = unionStrings(current.ignore, template.ignore);
+if (template.ignoreDependencies) {
+  merged.ignoreDependencies = unionStrings(current.ignoreDependencies, template.ignoreDependencies);
+}
+if (template.ignoreBinaries) {
+  merged.ignoreBinaries = unionStrings(current.ignoreBinaries, template.ignoreBinaries);
+}
+if (template.ignoreIssues && typeof template.ignoreIssues === 'object') {
+  const nextIssues = { ...(current.ignoreIssues ?? {}) };
+  for (const [pattern, issues] of Object.entries(template.ignoreIssues)) {
+    nextIssues[pattern] = unionStrings(nextIssues[pattern], issues);
+  }
+  merged.ignoreIssues = nextIssues;
+}
+
+await writeFile(targetPath, `${JSON.stringify(merged, null, 2)}\n`);
+NODE
+}
+
 sync_write_marker() {
   if ((MKNEXT_SYNC_DRY_RUN == 1)); then
     log_info 'DRY RUN sync: .mknext'
     return 0
   fi
   sync_backup_file .mknext
-  local marker="$PWD/.mknext.tmp.$$"
-  printf 'ci=%s\nmode=%s\npreset=%s\nregion=%s\n' \
-    "$MKNEXT_CONFIG_CI" "$MKNEXT_CONFIG_MODE" "$MKNEXT_CONFIG_PRESET" "$MKNEXT_CONFIG_REGION" >"$marker"
-  mv "$marker" "$PWD/.mknext"
+  mknext_write_marker_file "$PWD/.mknext"
 }
 
 sync_vercel_config() {
@@ -140,9 +202,11 @@ NODE
   sync_copy_template oxlint.config.ts
   sync_copy_template oxlint.audit.config.ts
   sync_copy_template .oxfmtrc.json
-  sync_copy_template vitest.config.ts
+  sync_copy_template_if_missing vitest.config.ts
+  sync_copy_template_if_missing vitest.setup.ts
+  sync_copy_template_if_missing vitest.server-only.ts
   sync_copy_template doctor.config.ts
-  sync_copy_template knip.json
+  sync_merge_knip_config
   sync_copy_template oxlint.complexity.config.ts
 
   if [[ -d "$ROOT_DIR/templates/tools/oxlint/anti-slop" ]]; then
@@ -181,6 +245,17 @@ NODE
   sync_copy_template .gitleaks.toml
   sync_copy_template docs/SECURITY.md
   sync_copy_template docs/mknext.md
+  if mknext_has_addon supabase; then
+    sync_copy_template docs/SUPABASE-SECURITY.md
+    if ((MKNEXT_SYNC_DRY_RUN == 0)); then
+      sync_assert_local_path .github/workflows/supabase.yml
+      sync_backup_file .github/workflows/supabase.yml
+      mkdir -p "$PWD/.github/workflows"
+      cp "$ROOT_DIR/templates/addons/supabase/.github/workflows/supabase.yml" "$PWD/.github/workflows/supabase.yml"
+    else
+      log_info 'DRY RUN sync: .github/workflows/supabase.yml'
+    fi
+  fi
   sync_copy_template scripts/configure-main-protection.sh
   if ((MKNEXT_SYNC_DRY_RUN == 0)); then
     chmod +x "$PWD/scripts/configure-main-protection.sh" 2>/dev/null || true
@@ -254,19 +329,27 @@ NODE
     if [[ -f "$PWD/pnpm-workspace.yaml" ]]; then
       workspace_file="$PWD/pnpm-workspace.yaml"
     fi
+    local -a sync_version_vars=("${MKNEXT_SYNC_VERSION_VARS[@]}")
+    if mknext_has_addon supabase; then
+      sync_version_vars+=("${MKNEXT_SUPABASE_VERSION_VARS[@]}")
+    fi
     load_resolved_versions \
       --workspace "$workspace_file" \
       --existing-package "$PWD/package.json" \
-      "${MKNEXT_SYNC_VERSION_VARS[@]}"
+      "${sync_version_vars[@]}"
     update_knip_schema "$PWD/knip.json"
     node "$ROOT_DIR/lib/update-package.mjs" "$PWD" --sync
+    if mknext_has_addon supabase; then
+      sync_backup_file .env.example
+      node "$ROOT_DIR/lib/add-supabase.mjs" "$PWD" "$ROOT_DIR"
+    fi
     pnpm install --no-frozen-lockfile --no-prod
     if [[ -x "$PWD/node_modules/.bin/oxfmt" ]]; then
       local -a format_files=()
       while IFS= read -r file; do
         case "$file" in
           lib/utils.*|src/lib/utils.*|pnpm-lock.yaml) continue ;;
-          *.ts|*.js|*.mjs|*.json|*.md|*.yml|*.yaml|tools/oxlint/anti-slop)
+          *.ts|*.js|*.mjs|*.json|*.md|*.yml|*.yaml|*.toml|tools/oxlint/anti-slop)
             [[ ! -e "$file" ]] || format_files+=("$file")
             ;;
         esac

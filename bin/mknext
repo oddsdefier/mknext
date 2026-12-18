@@ -21,6 +21,8 @@ source "$ROOT_DIR/lib/commands/sync.sh"
 source "$ROOT_DIR/lib/commands/audit.sh"
 source "$ROOT_DIR/lib/commands/uninstall.sh"
 source "$ROOT_DIR/lib/commands/migrate.sh"
+source "$ROOT_DIR/lib/addons/supabase.sh"
+source "$ROOT_DIR/lib/commands/add.sh"
 source "$ROOT_DIR/lib/claude-guard.sh"
 source "$ROOT_DIR/lib/codex-guard.sh"
 source "$ROOT_DIR/lib/agent-lint-hooks.sh"
@@ -34,7 +36,7 @@ done
 init_colors
 
 case "${1:-}" in
-  ''|--*|-h|create|ci|doctor|update|sync|audit|uninstall|migrate) ;;
+  ''|--*|-h|create|add|ci|doctor|update|sync|audit|uninstall|migrate) ;;
   *)
     # The short form is create. Confirm it, because a typo looks like a command.
     if [[ -t 0 && -t 1 && " ${*:2} " != *' --yes '* && " ${*:2} " != *' --quiet '* ]]; then
@@ -54,7 +56,8 @@ ${C_BOLD}${C_CYAN}▲ mknext${C_RESET} ${C_DIM}v$(<"$ROOT_DIR/VERSION")${C_RESET
 
 ${C_BOLD}USAGE${C_RESET}
   ${C_CYAN}mknext${C_RESET} ${C_DIM}<project-name>${C_RESET} [options]
-  ${C_CYAN}mknext create${C_RESET} [--name <name>] [options]
+  ${C_CYAN}mknext create${C_RESET} [--name <name>] [--supabase] [options]
+  ${C_CYAN}mknext add supabase${C_RESET} [--dry-run] [options]
   ${C_CYAN}mknext --migrate${C_RESET} [--dry-run] [options]
   ${C_CYAN}mknext ci${C_RESET} [options]
   ${C_CYAN}mknext doctor${C_RESET} [options]
@@ -65,6 +68,7 @@ ${C_BOLD}USAGE${C_RESET}
 
 ${C_BOLD}COMMANDS${C_RESET}
   ${C_BOLD}create${C_RESET}       Create a Next.js app with shadcn, Tailwind, and checks
+  ${C_BOLD}add${C_RESET}          Add an optional stack module (supported: supabase)
   ${C_BOLD}migrate${C_RESET}      Replace ESLint and Prettier with Oxlint and Oxfmt
   ${C_BOLD}ci${C_RESET}           Run CI checks in parallel (lint, format, types, audit)
   ${C_BOLD}doctor${C_RESET}       Verify setup and update direct dependencies
@@ -79,6 +83,7 @@ ${C_BOLD}OPTIONS${C_RESET}
   ${C_GREEN}--region${C_RESET} NAME    Set Vercel region (default: sin1)
   ${C_GREEN}--ci${C_RESET} TARGET      Select CI target (default: local)
   ${C_GREEN}--yes${C_RESET}            Accept default answers
+  ${C_GREEN}--supabase${C_RESET}       Include the Supabase SSR, Zod, and DB CI addon during create
   ${C_GREEN}--migrate${C_RESET}        Migrate lint and format tools in the current project
   ${C_GREEN}--dry-run${C_RESET}        Print create steps without file changes
   ${C_GREEN}--force${C_RESET}          Reserved (does not replace targets in v1)
@@ -192,6 +197,7 @@ case "${1:-}" in
           shift 2
           ;;
         --yes) MKNEXT_CREATE_YES=1; shift ;;
+        --supabase) MKNEXT_CREATE_SUPABASE=1; shift ;;
         --force) MKNEXT_CREATE_FORCE=1; shift ;;
         --dry-run) MKNEXT_CREATE_DRY_RUN=1; shift ;;
         --no-color) MKNEXT_NO_COLOR=1; shift ;;
@@ -202,6 +208,10 @@ case "${1:-}" in
     done
     validate_config || { log_error 'config has an invalid value'; exit 2; }
     run_create
+    ;;
+  add)
+    shift
+    run_add "$@"
     ;;
   ci)
     shift

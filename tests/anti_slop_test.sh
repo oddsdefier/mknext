@@ -297,4 +297,91 @@ if grep -Fq 'vitest(no-conditional-expect)' <<<"$v4_output"; then
   exit 1
 fi
 
+cat >"$test_dir/client-boundary.tsx" <<'TSX'
+'use client';
+
+import 'server-only';
+import { cookies } from 'next/headers';
+import { readFile } from 'node:fs/promises';
+import { createAdminClient } from '@/lib/supabase/admin';
+import type { User } from '@/lib/supabase/server';
+
+export function BadClient({ user }: { user: User }) {
+  const key = process.env.SUPABASE_SECRET_KEY;
+  const pub = process.env.NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY;
+  const hardcoded = 'sb_secret_1234567890abcdefghijklmnop';
+  const admin = createAdminClient();
+  void admin.auth.admin.listUsers();
+  void cookies;
+  void readFile;
+  return <div>{user.id}{key}{pub}{hardcoded}</div>;
+}
+TSX
+
+cat >"$test_dir/server-supabase.ts" <<'TS'
+'use server';
+
+declare const supabase: {
+  auth: { getSession(): Promise<{ data: unknown; error: null }>; getClaims(): Promise<{ data: unknown; error: null }> };
+  from(table: string): {
+    select(cols: string): Promise<{ data: unknown; error: null }>;
+    delete(): { eq(col: string, val: string): Promise<{ error: null }> };
+  };
+};
+
+export async function badServerAction(id: string) {
+  const { data: sessionData } = await supabase.auth.getSession();
+  await supabase.from('items').delete().eq('id', id);
+  const { data } = await supabase.from('items').select('*');
+  return { sessionData, data };
+}
+
+export async function goodServerAction(id: string) {
+  const { data: claims, error: authError } = await supabase.auth.getClaims();
+  const { error: deleteError } = await supabase.from('items').delete().eq('id', id);
+  const { data, error } = await supabase.from('items').select('*');
+  return { claims, authError, deleteError, data, error };
+}
+TS
+
+cat >"$test_dir/client-safe.tsx" <<'TSX'
+'use client';
+
+import type { cookies } from 'next/headers';
+
+declare const env: { NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: string };
+declare const supabase: {
+  auth: { getSession: () => Promise<{ data: string; error: null }> };
+};
+
+export async function readClientSession() {
+  const { data, error } = await supabase.auth.getSession();
+  return { data, error };
+}
+
+export type CookieRef = typeof cookies;
+export const publishableKey = env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+TSX
+
+set +o errexit
+boundary_output=$(cd "$root_dir" && node_modules/.bin/oxlint --config "$config" "$test_dir/client-boundary.tsx" "$test_dir/server-supabase.ts" 2>&1)
+boundary_status=$?
+set -o errexit
+[[ $boundary_status -ne 0 ]] || {
+  printf 'FAIL: client/server boundary & Supabase violations passed linting\n' >&2
+  exit 1
+}
+for rule in \
+  'anti-slop(no-server-import-in-client)' \
+  'anti-slop(no-service-role-in-client)' \
+  'anti-slop(no-supabase-server-get-session)' \
+  'anti-slop(require-supabase-error-check)'; do
+  grep -Fq "$rule" <<<"$boundary_output" || {
+    printf 'FAIL: %s was not reported\n%s\n' "$rule" "$boundary_output" >&2
+    exit 1
+  }
+done
+
+(cd "$root_dir" && node_modules/.bin/oxlint --config "$config" "$test_dir/client-safe.tsx")
+
 printf 'PASS: anti-slop rules enforce reviewed behavior\n'

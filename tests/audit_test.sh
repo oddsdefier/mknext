@@ -656,4 +656,97 @@ NODE
   PATH="$test_dir/bin:$root_dir/tests/fakes:$PATH" "$root_dir/bin/mknext" sync --quiet
 )
 
+# Test 22: .next/static ignores benign Next.js/Supabase tokens and rejects real secrets
+(
+  cd "$test_dir/app"
+  mkdir -p .next/static/chunks
+  cat >.next/static/chunks/benign.js <<'JS'
+export const h = "NEXT_CACHE_REVALIDATE_TAG_TOKEN_HEADER";
+export const e = ["TOKEN_REFRESHED", "PASSWORD_RECOVERY", "PGPASSWORD"];
+JS
+  PATH="$test_dir/bin:$root_dir/tests/fakes:$PATH" "$root_dir/bin/mknext" audit --quiet || {
+    printf 'FAIL: audit false-positived on benign Next.js/Supabase strings in .next/static\n' >&2
+    exit 1
+  }
+  cat >.next/static/chunks/leak.js <<'JS'
+export const k = "sb_secret_1234567890abcdefghijklmnop";
+JS
+  if PATH="$test_dir/bin:$root_dir/tests/fakes:$PATH" "$root_dir/bin/mknext" audit --quiet 2>/dev/null; then
+    printf 'FAIL: audit missed sb_secret_ leak in .next/static\n' >&2
+    exit 1
+  fi
+  rm -rf .next
+)
+
+# Test 23: env hygiene allows .env.*.example and rejects supabase/signing_keys.json & .temp
+(
+  cd "$test_dir/app"
+  git init -q 2>/dev/null || true
+  touch .env.local.example
+  git add -f .env.local.example 2>/dev/null || true
+  PATH="$test_dir/bin:$root_dir/tests/fakes:$PATH" "$root_dir/bin/mknext" audit --quiet || {
+    printf 'FAIL: audit rejected tracked .env.local.example\n' >&2
+    exit 1
+  }
+  mkdir -p supabase
+  printf '{"keys":[]}\n' >supabase/signing_keys.json
+  git add -f supabase/signing_keys.json 2>/dev/null || true
+  if PATH="$test_dir/bin:$root_dir/tests/fakes:$PATH" "$root_dir/bin/mknext" audit --quiet 2>/dev/null; then
+    printf 'FAIL: audit accepted tracked supabase/signing_keys.json\n' >&2
+    exit 1
+  fi
+  git rm -f --cached .env.local.example supabase/signing_keys.json 2>/dev/null || true
+  rm -rf .env.local.example supabase
+)
+
+# Test 24: minimumReleaseAge accepts >= 4320 and rejects < 4320; permissions: {} allows read-only job permissions
+(
+  cd "$test_dir/app"
+  sed 's/^minimumReleaseAge:.*/minimumReleaseAge: 10080/' pnpm-workspace.yaml >pnpm-workspace.yaml.tmp
+  mv pnpm-workspace.yaml.tmp pnpm-workspace.yaml
+  PATH="$test_dir/bin:$root_dir/tests/fakes:$PATH" "$root_dir/bin/mknext" audit --quiet || {
+    printf 'FAIL: audit rejected minimumReleaseAge: 10080\n' >&2
+    exit 1
+  }
+  sed 's/^minimumReleaseAge:.*/minimumReleaseAge: 1440/' pnpm-workspace.yaml >pnpm-workspace.yaml.tmp
+  mv pnpm-workspace.yaml.tmp pnpm-workspace.yaml
+  if PATH="$test_dir/bin:$root_dir/tests/fakes:$PATH" "$root_dir/bin/mknext" audit --quiet 2>/dev/null; then
+    printf 'FAIL: audit accepted minimumReleaseAge < 4320\n' >&2
+    exit 1
+  fi
+  cp "$root_dir/templates/pnpm-workspace.yaml" pnpm-workspace.yaml
+
+  cat >.github/workflows/empty-top-read-job.yml <<'YAML'
+name: read-only job
+on: push
+permissions: {}
+jobs:
+  check:
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    steps: []
+YAML
+  PATH="$test_dir/bin:$root_dir/tests/fakes:$PATH" "$root_dir/bin/mknext" audit --quiet || {
+    printf 'FAIL: audit rejected top-level permissions: {} with read-only job permissions\n' >&2
+    exit 1
+  }
+  cat >.github/workflows/empty-top-write-job.yml <<'YAML'
+name: write job
+on: push
+permissions: {}
+jobs:
+  check:
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps: []
+YAML
+  if PATH="$test_dir/bin:$root_dir/tests/fakes:$PATH" "$root_dir/bin/mknext" audit --quiet 2>/dev/null; then
+    printf 'FAIL: audit accepted top-level permissions: {} with write job permissions\n' >&2
+    exit 1
+  fi
+  rm -f .github/workflows/empty-top-read-job.yml .github/workflows/empty-top-write-job.yml
+)
+
 printf 'PASS: mknext audit and security checks pass\n'

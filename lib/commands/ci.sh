@@ -43,13 +43,27 @@ run_ci() {
     log_step "Running $MKNEXT_CONFIG_CI CI checks in parallel..."
   fi
 
+  if [[ -x "$project_bin/next" ]]; then
+    log_info 'START: typegen'
+    if "$project_bin/next" typegen; then
+      log_info 'PASS: typegen'
+    else
+      log_error 'check failed: typegen'
+      return 1
+    fi
+  fi
+
   PATH="$project_bin:$PATH" start_ci_job lint "$project_bin/oxlint" --type-aware
   PATH="$project_bin:$PATH" start_ci_job complexity "$project_bin/oxlint" -c oxlint.complexity.config.ts .
   start_ci_job format "$project_bin/oxfmt" --check .
   start_ci_job react-doctor "$project_bin/react-doctor" --no-score --blocking error
   start_ci_job knip "$project_bin/knip"
   start_ci_job test "$project_bin/vitest" run
-  start_ci_job typecheck pnpm run typecheck
+  if [[ -x "$project_bin/next" ]]; then
+    start_ci_job typecheck "$project_bin/tsc" --noEmit
+  else
+    start_ci_job typecheck pnpm run typecheck
+  fi
   start_ci_job audit pnpm audit
   start_ci_job gitleaks gitleaks git --redact .
 
@@ -67,6 +81,13 @@ run_ci() {
     log_info 'START: build'
     if pnpm run build; then
       log_info 'PASS: build'
+      log_info 'START: client-bundle-secrets'
+      if check_client_secret_leaks; then
+        log_info 'PASS: client-bundle-secrets'
+      else
+        log_error 'check failed: client-bundle-secrets'
+        failed=1
+      fi
     else
       log_error 'check failed: build'
       failed=1

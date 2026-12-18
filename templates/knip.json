@@ -5,9 +5,18 @@
     "doctor.config.ts": ["files"],
     ".pi/extensions/mknext-lint.js": ["files"],
     "scripts/lint-hook.mjs": ["files"],
+    "vitest.setup.ts": ["files"],
+    "vitest.server-only.ts": ["files", "exports"],
+    "types/supabase.ts": ["files", "exports", "types"],
+    "src/types/supabase.ts": ["files", "exports", "types"],
     "tools/oxlint/anti-slop/**": ["exports", "types"]
   },
   "ignoreExportsUsedInFile": true,
-  "ignoreDependencies": ["@hugeicons/core-free-icons", "@hugeicons/react", "react-grab"],
+  "ignoreDependencies": [
+    "@hugeicons/core-free-icons",
+    "@hugeicons/react",
+    "react-grab",
+    "server-only"
+  ],
   "ignoreBinaries": ["gitleaks", "mknext"]
 }

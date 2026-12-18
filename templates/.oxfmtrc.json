@@ -10,11 +10,19 @@
     ".mknext-sync-backups/**",
     ".mknext-migrate-backups/**",
     "tools/oxlint/anti-slop/**",
+    "supabase/**",
+    "types/supabase.ts",
+    "src/types/supabase.ts",
+    "**/database.types.ts",
     "next-env.d.ts"
   ],
   "printWidth": 100,
   "singleQuote": true,
   "semi": true,
+  "sortImports": {
+    "internalPattern": ["@/"],
+    "newlinesBetween": true
+  },
   "sortTailwindcss": {
     "stylesheet": "./app/globals.css",
     "functions": ["cn", "cva"]

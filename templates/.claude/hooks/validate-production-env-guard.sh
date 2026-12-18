@@ -56,7 +56,7 @@ if ! jq -e --arg project_dir "$project_dir" --arg guard_hook '${CLAUDE_PROJECT_D
   exit 2
 fi
 
-for file_name in .env.production.local .env.prod.local production.local.env prod.local.env; do
+for file_name in .env.production .env.production.local .env.prod.local .env.staging.local production.local.env prod.local.env supabase/signing_keys.json; do
   result=$(printf '{"tool_input":{"file_path":"%s/%s"}}\n' "$project_dir" "$file_name" | "$guard_hook")
   if ! printf '%s\n' "$result" | jq -e '.hookSpecificOutput.permissionDecision == "deny"' >/dev/null; then
     echo "Production environment guard failed. Read hook allowed: $file_name." >&2

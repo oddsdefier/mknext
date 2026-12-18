@@ -37,6 +37,15 @@ PATH="$root_dir/tests/fakes:$PATH" \
   printf "custom skill\n" >.agents/skills/custom/SKILL.md
   printf 'custom config\n' >next.config.ts
   printf '{"custom":"typescript"}\n' >tsconfig.json
+  printf '// custom vitest config\n' >vitest.config.ts
+  node --input-type=module <<'NODE'
+import { readFile, writeFile } from 'node:fs/promises';
+const knip = JSON.parse(await readFile('knip.json', 'utf8'));
+knip.entry = ['scripts/custom-entry.ts'];
+knip.ignoreDependencies = [...(knip.ignoreDependencies ?? []), 'custom-pkg'];
+knip.ignoreIssues = { ...(knip.ignoreIssues ?? {}), 'custom/file.ts': ['exports'] };
+await writeFile('knip.json', `${JSON.stringify(knip, null, 2)}\n`);
+NODE
   printf 'export const customUtility = true;\n' >lib/utils.ts
   printf 'custom-output/\n' >>.gitignore
   printf '\npackages:\n  - apps/*\n' >>pnpm-workspace.yaml
@@ -60,6 +69,17 @@ NODE
   grep -q "old guide" .mknext-sync-backups/*/docs/mknext.md
   rg -q '^custom config$' next.config.ts
   rg -q '"custom":"typescript"' tsconfig.json
+  rg -q '^// custom vitest config$' vitest.config.ts
+  node --input-type=module <<'NODE'
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+const knip = JSON.parse(await readFile('knip.json', 'utf8'));
+assert.deepEqual(knip.entry, ['scripts/custom-entry.ts']);
+assert.ok(knip.ignoreDependencies.includes('custom-pkg'));
+assert.ok(knip.ignoreDependencies.includes('server-only'));
+assert.deepEqual(knip.ignoreIssues['custom/file.ts'], ['exports']);
+assert.ok(knip.ignoreIssues['vitest.setup.ts']?.includes('files'));
+NODE
   rg -q 'customUtility' lib/utils.ts
   rg -q '^custom-output/$' .gitignore
   rg -q '^  - apps/\*$' pnpm-workspace.yaml

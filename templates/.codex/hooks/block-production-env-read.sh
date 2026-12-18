@@ -28,12 +28,21 @@ if [ -n "$file_path" ]; then
 fi
 
 case "$file_path" in
-  .env.production.local|.env.prod.local|production.local.env|prod.local.env|*/.env.production.local|*/.env.prod.local|*/production.local.env|*/prod.local.env)
+  .env.example|.env.*.example|*/.env.example|*/.env.*.example)
+    ;;
+  supabase/.env|supabase/.env.*|supabase/signing_keys.json|*/supabase/.env|*/supabase/.env.*|*/supabase/signing_keys.json)
     protected=1
+    ;;
+  *)
+    case "${file_path##*/}" in
+      .env.production|.env.production.local|.env.prod|.env.prod.local|.env.staging|.env.staging.local|production.local.env|prod.local.env)
+        protected=1
+        ;;
+    esac
     ;;
 esac
 case "$command" in
-  *'.env'*|*'production'*'env'*|*'prod'*'env'*|*'env'*'production'*|*'env'*'prod'*)
+  *'.env'*|*'production'*'env'*|*'prod'*'env'*|*'env'*'production'*|*'env'*'prod'*|*'signing_keys.json'*)
     protected=1
     ;;
 esac

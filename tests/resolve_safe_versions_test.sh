@@ -21,7 +21,8 @@ mapped_vars=$(
     NODE_MIN_VERSION \
     PNPM_VERSION \
     SOCKET_CLI_VERSION \
-    "${MKNEXT_CREATE_VERSION_VARS[@]}" | sort
+    "${MKNEXT_CREATE_VERSION_VARS[@]}" \
+    "${MKNEXT_SUPABASE_VERSION_VARS[@]}" | sort
 )
 if [[ "$env_vars" != "$mapped_vars" ]]; then
   printf 'FAIL: versions.env does not match MKNEXT_CREATE_VERSION_VARS\n' >&2
@@ -267,7 +268,7 @@ try {
   });
   assert.deepEqual(numeric, { KNIP_VERSION: '1.10.0' });
 
-  // 4. --existing-package raises minimum only when exact inside [floor, ceiling).
+  // 4. --existing-package raises minimum inside [floor, ceiling) and preserves exact versions above ceiling.
   const existingCases = path.join(testDir, 'existing-cases.json');
   await writeFile(
     existingCases,
@@ -275,7 +276,7 @@ try {
       devDependencies: {
         knip: '6.58.0', // exact in range; immature 6.58.0 excludes 6.57.0 and falls back to floor 6.56.0
         husky: '^9.2.0', // floating -> ignored (still picks mature 9.1.9)
-        vitest: '6.0.0', // above ceiling -> ignored (still picks mature 5.2.0)
+        vitest: '6.0.0', // exact above ceiling -> preserved (never silently downgraded by sync)
       },
     }),
   );
@@ -320,7 +321,57 @@ try {
   assert.deepEqual(keptExisting, {
     KNIP_VERSION: '6.56.0',
     HUSKY_VERSION: '9.1.9',
-    VITEST_VERSION: '5.2.0',
+    VITEST_VERSION: '6.0.0',
+  });
+
+  // 4b. peerDependencies compatibility picks highest mutually compatible pair.
+  routes = new Map([
+    [
+      'oxlint',
+      makePackument('1.98.0', {
+        '1.97.0': { time: isoAgo(10 * DAY), meta: tp() },
+        '1.98.0': { time: isoAgo(5 * DAY), meta: tp() },
+      }),
+    ],
+    [
+      'oxlint-tsgolint',
+      makePackument('7.0.2015', {
+        '7.0.2009': { time: isoAgo(10 * DAY), meta: { ...tp(), peerDependencies: { oxlint: '>=1.97.0' } } },
+        '7.0.2010': { time: isoAgo(6 * DAY), meta: { ...tp(), peerDependencies: { oxlint: '>=1.98.0' } } },
+        '7.0.2015': { time: isoAgo(5 * DAY), meta: { ...tp(), peerDependencies: { oxlint: '>=1.99.0' } } },
+      }),
+    ],
+    [
+      'vitest',
+      makePackument('5.2.0', {
+        '5.1.2': { time: isoAgo(10 * DAY), meta: tp() },
+        '5.2.0': { time: isoAgo(5 * DAY), meta: tp() },
+      }),
+    ],
+    [
+      '@vitest/coverage-v8',
+      makePackument('5.2.0', {
+        '5.1.2': { time: isoAgo(10 * DAY), meta: tp() },
+        '5.2.0': { time: isoAgo(1 * HOUR), meta: tp() }, // immature -> lockstep holds both at 5.1.2
+      }),
+    ],
+  ]);
+  const peerChecked = await resolveSafeVersions({
+    vars: ['OXlint_VERSION', 'OXlint_TSGOLINT_VERSION', 'VITEST_VERSION', 'VITEST_COVERAGE_V8_VERSION'],
+    env: {
+      ...baseEnv,
+      OXlint_VERSION: '1.97.0',
+      OXlint_TSGOLINT_VERSION: '7.0.2009',
+      VITEST_VERSION: '5.1.2',
+      VITEST_COVERAGE_V8_VERSION: '5.1.2',
+    },
+    nowMs: now,
+  });
+  assert.deepEqual(peerChecked, {
+    OXlint_VERSION: '1.98.0',
+    OXlint_TSGOLINT_VERSION: '7.0.2010',
+    VITEST_VERSION: '5.1.2',
+    VITEST_COVERAGE_V8_VERSION: '5.1.2',
   });
 
   // 5. Release age & YAML exclude parsing (even with minimumReleaseAgeStrict: false).
