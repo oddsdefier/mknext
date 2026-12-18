@@ -266,7 +266,7 @@ NODE
       while IFS= read -r file; do
         case "$file" in
           lib/utils.*|src/lib/utils.*|pnpm-lock.yaml) continue ;;
-          *.ts|*.js|*.mjs|*.json|*.md|*.yml|*.yaml|tools/oxlint/anti-slop|.pi/extensions/mknext-lint.js)
+          *.ts|*.js|*.mjs|*.json|*.md|*.yml|*.yaml|tools/oxlint/anti-slop)
             [[ ! -e "$file" ]] || format_files+=("$file")
             ;;
         esac
