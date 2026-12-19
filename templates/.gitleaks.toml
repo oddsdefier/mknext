@@ -16,6 +16,12 @@ regex = '''\bsbp_[a-f0-9]{40}\b'''
 keywords = ["sbp_"]
 
 [[rules]]
+id = "convex-deploy-key"
+description = "Convex deployment key"
+regex = '''\b(?:prod|dev|preview):[A-Za-z0-9_-]{3,}\|[A-Za-z0-9+/=_-]{24,}\b'''
+keywords = ["prod:", "dev:", "preview:"]
+
+[[rules]]
 id = "postgres-connection-uri"
 description = "PostgreSQL connection URI with embedded credentials"
 regex = '''postgres(?:ql)?://[^\s:@'"]+:[^\s@'"]+@[^\s'"]+'''
@@ -25,6 +31,6 @@ keywords = ["postgres://", "postgresql://"]
 description = "Ignore local development and placeholder PostgreSQL URIs"
 regexes = [
   '''postgres(?:ql)?://postgres:postgres@(?:localhost|127\.0\.0\.1|host\.docker\.internal)(?::\d+)?/''',
-  '''postgres(?:ql)?://(?:user|postgres):(?:password|pass|changeme|placeholder|YOUR_[A-Z_]+)@(?:localhost|127\.0\.0\.1|example\.com|db\.example\.com)''',
+  '''postgres(?:ql)?://(?:user|postgres):(?:password|pass|changeme|placeholder|YOUR_[A-Z_]+)@(?:localhost|127\.0\.0\.1|example\.com|db\.example\.com|ep-example(?:-pooler)?\.[a-z0-9-]+\.aws\.neon\.tech)''',
   '''postgres(?:ql)?://[^/\s:@'"]+:<[^>]+>@''',
 ]

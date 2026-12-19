@@ -167,7 +167,6 @@ const ULTRACITE_VITEST_RULES = [
   'vitest/prefer-to-contain',
   'vitest/prefer-to-have-been-called-times',
   'vitest/prefer-to-have-length',
-  'vitest/prefer-todo',
   'vitest/require-local-test-context-for-concurrent-snapshots',
   'vitest/require-mock-type-parameters',
   'vitest/require-to-throw-message',
@@ -175,6 +174,7 @@ const ULTRACITE_VITEST_RULES = [
   'vitest/valid-describe-callback',
   'vitest/valid-expect',
   'vitest/valid-expect-in-promise',
+  'vitest/warn-todo',
 ] as const satisfies ReadonlyArray<keyof NonNullable<OxlintConfig['rules']>>;
 
 type TestOnlyVitestRule =
@@ -301,6 +301,7 @@ const config = defineConfig({
           },
         ],
         'vitest/valid-expect': ['error', { maxArgs: 2 }],
+        'vitest/warn-todo': 'error',
       },
     },
     {
@@ -308,6 +309,7 @@ const config = defineConfig({
       rules: {
         ...PROMOTED_VITEST_RULES,
         'vitest/valid-expect': ['error', { maxArgs: 2 }],
+        'vitest/warn-todo': 'error',
       },
     },
   ],

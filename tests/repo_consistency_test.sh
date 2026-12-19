@@ -7,57 +7,52 @@ set -o pipefail
 root_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 cd "$root_dir"
 
-source versions.env
-[[ "$OXlint_VERSION" == "$OXlint_PLUGINS_VERSION" ]]
-node --input-type=module - "$OXlint_VERSION" "$OXlint_TSGOLINT_VERSION" "$CLOUDFLARE_OXLINT_CONFIG_VERSION" "$LANDMINES_VERSION" "$ULTRACITE_VERSION" <<'NODE'
-import assert from "node:assert/strict";
-import pkg from "./package.json" with { type: "json" };
-const [oxlint, tsgolint, cloudflare, landmines, ultracite] = process.argv.slice(2);
-assert.equal(pkg.devDependencies.oxlint, oxlint);
-assert.equal(pkg.devDependencies["@oxlint/plugins"], oxlint);
-assert.equal(pkg.devDependencies["oxlint-tsgolint"], tsgolint);
-assert.equal(pkg.devDependencies["@cloudflare/oxlint-config"], cloudflare);
-assert.equal(pkg.devDependencies["@interfere/landmines"], landmines);
-assert.equal(pkg.devDependencies.ultracite, ultracite);
-NODE
-
 # install.sh and update.sh clone the newest release tag. A hardcoded commit or
 # checksum would go stale, because no release step writes one.
-if grep -qE 'MKNEXT_RELEASE_REF|MKNEXT_SOURCE_SHA256' install.sh versions.env lib/commands/update.sh; then
+if grep -qE 'MKNEXT_RELEASE_REF|MKNEXT_SOURCE_SHA256' install.sh lib/commands/update.sh; then
   printf 'FAIL: a hardcoded release commit or checksum came back\n' >&2
   exit 1
 fi
 
-# These files ship to generated projects and stay in use here. Keep one copy.
-shared_files=(
-  .agents/skills/mknext/SKILL.md
-  docs/mknext.md
-  scripts/git-hooks/config.sh
-  scripts/git-hooks/lib.sh
-  scripts/git-hooks/commit-msg.sh
-  scripts/git-hooks/pre-push.sh
-  .husky/commit-msg
-  .husky/pre-push
-  .github/pull_request_template.md
-  .github/workflows/pr-governance.yml
-  .github/workflows/strip-ai-pr-body.yml
-)
-for file in "${shared_files[@]}"; do
-  cmp -s "templates/$file" "$file" || {
-    printf 'FAIL: templates/%s and %s are different\n' "$file" "$file" >&2
-    exit 1
-  }
-done
+node scripts/sync-shared.mjs --check
 
-node --input-type=module <<'NODE'
-import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-const guide = readFileSync('docs/mknext.md', 'utf-8');
-const skill = readFileSync('.agents/skills/mknext/SKILL.md', 'utf-8');
-const match = /^---\n[\s\S]*?\n---\n\n([\s\S]*)$/.exec(skill);
-assert.ok(match, 'SKILL.md is missing valid YAML frontmatter');
-assert.equal(match[1], guide, 'SKILL.md body drifted from docs/mknext.md');
-NODE
+if grep -rnE 'versions\.env|resolve-safe-versions|check-versions\.mjs|MKNEXT_PINNED' \
+  bin/mknext install.sh lib docs README.md CONTEXT.md templates .github 2>/dev/null; then
+  printf 'FAIL: stale version-pin reference found; mknext resolves exact versions natively via pnpm\n' >&2
+  exit 1
+fi
+
+runtime_scripts=(bin/mknext install.sh)
+while IFS= read -r script; do
+  [[ -n "$script" ]] && runtime_scripts+=("$script")
+done < <(find lib templates -type f -name '*.sh' | sort)
+
+for script in "${runtime_scripts[@]}"; do
+  if grep -nE '(^|[[:space:];|&`\(])rg[[:space:]]' "$script" | grep -vE '^[0-9]+:[[:space:]]*#' >&2; then
+    printf 'FAIL: %s invokes rg; use grep in runtime scripts because rg is not a runtime dependency\n' "$script" >&2
+    exit 1
+  fi
+  if grep -nE 'declare[[:space:]]+-A|\b(mapfile|readarray)\b|\$\{[A-Za-z0-9_]+(,,|\^\^)\}|&>>|\|&' "$script" | grep -vE '^[0-9]+:[[:space:]]*#' >&2; then
+    printf 'FAIL: %s uses Bash 4+ syntax; runtime scripts must support macOS Bash 3.2\n' "$script" >&2
+    exit 1
+  fi
+  if grep -nE '(^|[[:space:];|&])sed[[:space:]]+-i([[:space:]]|$)' "$script" | grep -vE '^[0-9]+:[[:space:]]*#' >&2; then
+    printf 'FAIL: %s uses GNU sed -i without an extension; use sed -i.bak and remove the .bak file for macOS BSD sed\n' "$script" >&2
+    exit 1
+  fi
+  if grep -nE '^[[:space:]]*local[[:space:]]+[A-Za-z0-9_]+=\$\(' "$script" >&2; then
+    printf 'FAIL: %s declares and assigns local with command substitution (SC2155); declare local first\n' "$script" >&2
+    exit 1
+  fi
+  if [[ "$script" != lib/config.sh ]] && grep -nE 'pnpm[[:space:]]+dlx[[:space:]]+shadcn' "$script" | grep -vE '^[0-9]+:[[:space:]]*#' >&2; then
+    printf 'FAIL: %s invokes pnpm dlx shadcn directly; use mknext_run_shadcn_dlx in lib/config.sh so supply-chain env vars stay enforced\n' "$script" >&2
+    exit 1
+  fi
+  if [[ "$script" != lib/config.sh ]] && grep -nE '(^|[[:space:];|&])pnpm[[:space:]]+add[[:space:]]' "$script" | grep -vE '^[0-9]+:[[:space:]]*#' >&2; then
+    printf 'FAIL: %s invokes pnpm add directly; use mknext_pnpm_add in lib/config.sh so NODE_ENV=production never skips devDependencies\n' "$script" >&2
+    exit 1
+  fi
+done
 
 rg -q '^  macos:$' .github/workflows/ci.yml || {
   printf 'FAIL: repository CI does not test macOS\n' >&2
@@ -73,8 +68,11 @@ rg -q 'bash tests/real_scaffold_smoke.sh' .github/workflows/ci.yml || {
 }
 
 if command -v shellcheck >/dev/null 2>&1; then
-  mapfile -t scripts < <(git ls-files '*.sh' bin/mknext)
-  shellcheck --severity=warning --external-sources "${scripts[@]}" || {
+  all_scripts=()
+  while IFS= read -r script; do
+    [[ -n "$script" ]] && all_scripts+=("$script")
+  done < <(git ls-files '*.sh' bin/mknext)
+  shellcheck --severity=warning --external-sources "${all_scripts[@]}" || {
     printf 'FAIL: shellcheck reported problems\n' >&2
     exit 1
   }
@@ -82,4 +80,4 @@ else
   printf 'SKIP: shellcheck is not installed\n'
 fi
 
-printf 'PASS: repository pins, shared files, and shell scripts are consistent\n'
+printf 'PASS: repository consistency, portability, and single-source checks pass\n'

@@ -27,59 +27,119 @@ check_env_hygiene() {
     local file basename
     while IFS= read -r -d '' file; do
       case "$file" in
-        supabase/signing_keys.json|*/supabase/signing_keys.json|supabase/.temp/*|*/supabase/.temp/*)
+        supabase/signing_keys.json|*/supabase/signing_keys.json|supabase/.temp/*|*/supabase/.temp/*|.convex/*|*/.convex/*)
           return 1
           ;;
       esac
       basename=${file##*/}
       case "$basename" in
         .env.example|.env.*.example) ;;
-        .env|.env.*) return 1 ;;
+        .env|.env.*|*firebase-adminsdk*.json|serviceAccountKey.json|service-account*.json) return 1 ;;
       esac
     done < <(git ls-files -z 2>/dev/null)
   fi
   return 0
 }
 
+_audit_has_pattern_excluding_public_firebase_key() {
+  local pattern=$1
+  local matched
+  shift
+  matched=$(grep -h -E "$pattern" -- "$@" 2>/dev/null || true)
+  [[ -n "$matched" ]] || return 1
+  # NEXT_PUBLIC_FIREBASE_API_KEY is a public Firebase web app identifier (not a secret).
+  if [[ "$matched" != *NEXT_PUBLIC_FIREBASE_API_KEY* ]]; then
+    return 0
+  fi
+  grep -q -E "$pattern" <<<"${matched//NEXT_PUBLIC_FIREBASE_API_KEY/}"
+}
+
+_audit_check_src_batch() {
+  local next_public_secret=$1
+  local client_secret_pattern=$2
+  local matched_file
+  local -a client_batch=()
+  shift 2
+
+  if _audit_has_pattern_excluding_public_firebase_key "$next_public_secret" "$@"; then
+    return 1
+  fi
+  while IFS= read -r matched_file; do
+    [[ -n "$matched_file" ]] && client_batch+=("$matched_file")
+  done < <(grep -l -E "['\"]use client['\"]" -- "$@" 2>/dev/null || true)
+  if ((${#client_batch[@]} > 0)) &&
+    _audit_has_pattern_excluding_public_firebase_key "$client_secret_pattern" "${client_batch[@]}"; then
+    return 1
+  fi
+  return 0
+}
+
 check_client_secret_leaks() {
   local file
-  local secret_name='[A-Za-z0-9_]*(SECRET|PASSWORD|PRIVATE_KEY|TOKEN|API_KEY|DATABASE_URL|DIRECT_URL|POSTGRES_|SERVICE_ROLE|SERVICE_KEY|ADMIN_KEY)[A-Za-z0-9_]*'
+  local secret_name='[A-Za-z0-9_]*(SECRET|PASSWORD|PRIVATE_KEY|TOKEN|API_KEY|DATABASE_URL|DIRECT_URL|POSTGRES_|SERVICE_ROLE|SERVICE_KEY|ADMIN_KEY|DEPLOY_KEY|CLIENT_EMAIL)[A-Za-z0-9_]*'
   local process_env='process[[:space:]]*\.[[:space:]]*env'
   local env_secret="(${process_env}[[:space:]]*\\.[[:space:]]*$secret_name|${process_env}[[:space:]]*\\[[[:space:]]*['\"]${secret_name}['\"][[:space:]]*\\])"
   local dynamic_env="${process_env}[[:space:]]*\\[[[:space:]]*[^'\"]"
-  local next_public_secret='NEXT_PUBLIC_[A-Za-z0-9_]*(SECRET|PASSWORD|PRIVATE_KEY|DATABASE_URL|POSTGRES_|TOKEN|API_KEY|SERVICE_ROLE|ADMIN_KEY)'
-  local client_hardcoded_secret='sb_secret_[A-Za-z0-9_-]{8,}|sbp_[a-f0-9]{20,}|auth\.admin\.'
-  local static_secret_pattern="(sb_secret_[A-Za-z0-9_-]{8,}|sbp_[a-f0-9]{20,}|sk_live_[A-Za-z0-9]{16,}|ghp_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----|postgres(ql)?://[^/[:space:]:@'\''\"]+:[^/[:space:]@'\''\"]+@|SUPABASE_SECRET_KEY|SUPABASE_SERVICE_ROLE_KEY|SUPABASE_SERVICE_KEY|SUPABASE_ADMIN_KEY|SUPABASE_ACCESS_TOKEN|DATABASE_URL|DIRECT_URL|POSTGRES_URL|POSTGRES_PRISMA_URL|createAdminClient|auth\\.admin\\.|eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9\\.eyJ[^\"'\''[:space:]]*(c2VydmljZV9yb2xl|NlcnZpY2Vfcm9sZ|zZXJ2aWNlX3JvbG)|${next_public_secret})"
+  local next_public_secret='NEXT_PUBLIC_[A-Za-z0-9_]*(SECRET|PASSWORD|PRIVATE_KEY|DATABASE_URL|POSTGRES_|TOKEN|API_KEY|SERVICE_ROLE|ADMIN_KEY|DEPLOY_KEY|CLIENT_EMAIL)'
+  local client_hardcoded_secret='sb_secret_[A-Za-z0-9_-]{8,}|sbp_[a-f0-9]{20,}|auth\.admin\.|-----BEGIN [A-Z ]*PRIVATE KEY-----|firebase-admin/|@neondatabase/serverless|drizzle-orm/|convex/nextjs'
+  local client_secret_pattern="${client_hardcoded_secret}|${env_secret}|${dynamic_env}|\\{[^}]*${secret_name}[^}]*\\}[[:space:]]*=[[:space:]]*${process_env}"
+  local static_secret_pattern="(sb_secret_[A-Za-z0-9_-]{8,}|sbp_[a-f0-9]{20,}|sk_live_[A-Za-z0-9]{16,}|ghp_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----|postgres(ql)?://[^/[:space:]:@'\''\"]+:[^/[:space:]@'\''\"]+@|SUPABASE_SECRET_KEY|SUPABASE_SERVICE_ROLE_KEY|SUPABASE_SERVICE_KEY|SUPABASE_ADMIN_KEY|SUPABASE_ACCESS_TOKEN|FIREBASE_PRIVATE_KEY|FIREBASE_CLIENT_EMAIL|CONVEX_DEPLOY_KEY|NEON_API_KEY|DATABASE_URL|DIRECT_URL|POSTGRES_URL|POSTGRES_PRISMA_URL|createAdminClient|auth\\.admin\\.|eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9\\.eyJ[^\"'\''[:space:]]*(c2VydmljZV9yb2xl|NlcnZpY2Vfcm9sZ|zZXJ2aWNlX3JvbG)|${next_public_secret})"
+  local -a src_batch=()
+  local -a newline_files=()
+  local -a env_batch=()
 
   while IFS= read -r -d '' file; do
-    if grep -q -E "(['\"]use client['\"]|$next_public_secret)" "$file" 2>/dev/null; then
-      if grep -q -E "$next_public_secret" "$file" 2>/dev/null; then return 1; fi
-      if grep -q -E "$client_hardcoded_secret" "$file" 2>/dev/null; then return 1; fi
-      if grep -q -E "$env_secret|$dynamic_env|\\{[^}]*${secret_name}[^}]*\\}[[:space:]]*=[[:space:]]*$process_env" "$file" 2>/dev/null; then
+    if [[ "$file" == *$'\n'* ]]; then
+      newline_files+=("$file")
+      continue
+    fi
+    src_batch+=("$file")
+    if ((${#src_batch[@]} >= 250)); then
+      _audit_check_src_batch "$next_public_secret" "$client_secret_pattern" "${src_batch[@]}" || return 1
+      src_batch=()
+    fi
+  done < <(find . \
+    \( -path './node_modules' -o -path './.next' -o -path './.git' -o -path './.mknext-sync-backups' -o -path './.mknext-migrate-backups' -o -path './tools/oxlint/anti-slop' \) -prune \
+    -o -type f \( -name '*.tsx' -o -name '*.jsx' -o -name '*.ts' -o -name '*.js' -o -name '*.mjs' -o -name '*.cjs' \) -print0 2>/dev/null)
+
+  if ((${#src_batch[@]} > 0)); then
+    _audit_check_src_batch "$next_public_secret" "$client_secret_pattern" "${src_batch[@]}" || return 1
+  fi
+
+  if ((${#newline_files[@]} > 0)); then
+    for file in "${newline_files[@]}"; do
+      if _audit_has_pattern_excluding_public_firebase_key "$next_public_secret" "$file"; then return 1; fi
+      if grep -q -E "['\"]use client['\"]" -- "$file" 2>/dev/null; then
+        if _audit_has_pattern_excluding_public_firebase_key "$client_secret_pattern" "$file"; then return 1; fi
+      fi
+    done
+  fi
+
+  while IFS= read -r -d '' file; do
+    env_batch+=("$file")
+    if ((${#env_batch[@]} >= 250)); then
+      if _audit_has_pattern_excluding_public_firebase_key "$next_public_secret" "${env_batch[@]}"; then return 1; fi
+      env_batch=()
+    fi
+  done < <(find . \
+    \( -path './node_modules' -o -path './.git' -o -path './.next' -o -path './.mknext-sync-backups' -o -path './.mknext-migrate-backups' \) -prune \
+    -o -type f -name '.env*' -not -name '.env.example' -not -name '.env.*.example' -print0 2>/dev/null)
+
+  if ((${#env_batch[@]} > 0)); then
+    if _audit_has_pattern_excluding_public_firebase_key "$next_public_secret" "${env_batch[@]}"; then return 1; fi
+  fi
+
+  if [[ -d .next/static ]]; then
+    local static_matched
+    static_matched=$(grep -r -h -E "$static_secret_pattern" .next/static 2>/dev/null || true)
+    if [[ -n "$static_matched" ]]; then
+      if [[ "$static_matched" != *NEXT_PUBLIC_FIREBASE_API_KEY* ]]; then
+        return 1
+      fi
+      if grep -q -E "$static_secret_pattern" <<<"${static_matched//NEXT_PUBLIC_FIREBASE_API_KEY/}"; then
         return 1
       fi
     fi
-  done < <(find . -type f \( -name '*.tsx' -o -name '*.jsx' -o -name '*.ts' -o -name '*.js' -o -name '*.mjs' -o -name '*.cjs' \) \
-    -not -path './node_modules/*' \
-    -not -path './.next/*' \
-    -not -path './.git/*' \
-    -not -path './.mknext-sync-backups/*' \
-    -not -path './.mknext-migrate-backups/*' \
-    -not -path './tools/oxlint/anti-slop/*' \
-    -print0 2>/dev/null)
-
-  while IFS= read -r -d '' file; do
-    if grep -q -E "$next_public_secret" "$file" 2>/dev/null; then return 1; fi
-  done < <(find . -type f -name '.env*' \
-    -not -name '.env.example' \
-    -not -name '.env.*.example' \
-    -not -path './node_modules/*' \
-    -not -path './.mknext-sync-backups/*' \
-    -not -path './.mknext-migrate-backups/*' \
-    -print0 2>/dev/null)
-
-  if [[ -d .next/static ]] && grep -r -q -E "$static_secret_pattern" .next/static 2>/dev/null; then
-    return 1
   fi
   return 0
 }
@@ -174,11 +234,10 @@ detect_shell_rc() {
 
 check_safe_install_wrapper() {
   local rc marker='mknext safe npm/pnpm protection'
-  local socket_pattern=${SOCKET_CLI_VERSION//^/\\^}
   for rc in "$HOME/.bashrc" "$HOME/.zshrc" "$HOME/.bash_profile" "$HOME/.profile"; do
     if [[ -f "$rc" ]] && grep -q "$marker" "$rc" 2>/dev/null &&
-      grep -q -E "alias npm='(sfw npm|npx --yes @socketsecurity/cli@$socket_pattern npm)'" "$rc" 2>/dev/null &&
-      grep -q -E "alias pnpm='(sfw pnpm|npx --yes @socketsecurity/cli@$socket_pattern pnpm)'" "$rc" 2>/dev/null; then
+      grep -q -E "alias npm='(sfw npm|npx --yes @socketsecurity/cli(@[^ ]+)? npm)'" "$rc" 2>/dev/null &&
+      grep -q -E "alias pnpm='(sfw pnpm|npx --yes @socketsecurity/cli(@[^ ]+)? pnpm)'" "$rc" 2>/dev/null; then
       return 0
     fi
   done
@@ -206,8 +265,8 @@ if command -v sfw >/dev/null 2>&1; then
   alias npm='sfw npm'
   alias pnpm='sfw pnpm'
 else
-  alias npm='npx --yes @socketsecurity/cli@$SOCKET_CLI_VERSION npm'
-  alias pnpm='npx --yes @socketsecurity/cli@$SOCKET_CLI_VERSION pnpm'
+  alias npm='npx --yes @socketsecurity/cli npm'
+  alias pnpm='npx --yes @socketsecurity/cli pnpm'
 fi
 # <<< mknext safe npm/pnpm protection <<<
 RC

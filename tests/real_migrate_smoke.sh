@@ -50,8 +50,6 @@ const { cn } = await import('./src/lib/utils.ts');
 assert.equal(cn('px-2', 'px-4'), 'px-4');
 const cnfastMatch = /^(\d+)\.(\d+)\.(\d+)$/.exec(data.dependencies.cnfast ?? '');
 assert.ok(cnfastMatch, `cnfast must be exact semver: ${data.dependencies.cnfast}`);
-const [, cnMajor, cnMinor, cnPatch] = cnfastMatch.map(Number);
-assert.ok(cnMajor === 0 && cnMinor === 2 && cnPatch >= 0, `unexpected cnfast: ${data.dependencies.cnfast}`);
 assert.ok(data.devDependencies.oxlint);
 assert.ok(data.devDependencies.oxfmt);
 assert.ok(!data.devDependencies.eslint);
@@ -78,4 +76,4 @@ NODE
   )
 done
 
-printf 'PASS: pnpm 12.3.1, pinned pnpm, and npm migrations preserve dependencies and policy\n'
+printf 'PASS: pnpm 12.3.1, current pnpm, and npm migrations preserve dependencies and policy\n'

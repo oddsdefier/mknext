@@ -5,7 +5,6 @@ set -o nounset
 set -o pipefail
 
 root_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-export MKNEXT_PINNED=1
 test_dir=$(mktemp -d)
 trap 'rm -rf "$test_dir"' EXIT
 
@@ -552,13 +551,12 @@ YAML
   PATH="$test_dir/bin:$root_dir/tests/fakes:$PATH" "$root_dir/bin/mknext" sync --quiet
 )
 
-# Test 21: sync merges agent lint hooks idempotently, strips legacy ultracite hook, and ignores settings.local.json
 (
   cd "$test_dir/app"
   mkdir -p .claude .codex .agents
   printf '{"hooks":{"PreToolUse":[{"matcher":"CustomPre","hooks":[{"type":"command","command":"echo custom-pre"}]}],"PostToolUse":[{"matcher":"Write|Edit","hooks":[{"type":"command","command":"echo custom-post"}]},{"matcher":"Write|Edit","hooks":[{"type":"command","command":"pnpm exec ultracite fix --hook"}]}]}}\n' >.claude/settings.local.json
-  printf '{"hooks":{"PostToolUse":[{"matcher":"Write|Edit","hooks":[{"type":"command","command":"echo custom-committed"}]}]}}\n' >.claude/settings.json
-  printf '{"hooks":{"PreToolUse":[{"matcher":"CustomPre","hooks":[{"type":"command","command":"echo custom-pre"}]}],"PostToolUse":[{"matcher":"apply_patch","hooks":[{"type":"command","command":"echo custom-post"}]},{"matcher":"apply_patch","hooks":[{"type":"command","command":"pnpm exec ultracite fix --hook"}]}]}}\n' >.codex/hooks.json
+  printf '{"hooks":{"PostToolUse":[{"matcher":"Write|Edit","hooks":[{"type":"command","command":"echo custom-committed"}]},{"matcher":"Write|Edit","hooks":[{"type":"command","command":"node \\"${CLAUDE_PROJECT_DIR}/scripts/lint-hook.mjs\\""}]}]}}\n' >.claude/settings.json
+  printf '{"hooks":{"PreToolUse":[{"matcher":"CustomPre","hooks":[{"type":"command","command":"echo custom-pre"}]}],"PostToolUse":[{"matcher":"apply_patch","hooks":[{"type":"command","command":"echo custom-post"}]},{"matcher":"apply_patch","hooks":[{"type":"command","command":"node \\"$(git rev-parse --show-toplevel 2>/dev/null || pwd)/scripts/lint-hook.mjs\\""}]}]}}\n' >.codex/hooks.json
   printf '{"custom-hook":{"PreToolUse":[]}}\n' >.agents/hooks.json
 
   PATH="$test_dir/bin:$root_dir/tests/fakes:$PATH" "$root_dir/bin/mknext" sync --quiet
@@ -568,9 +566,9 @@ YAML
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 
-const legacy = 'pnpm exec ultracite fix --hook';
-const claudeCmd = 'node "${CLAUDE_PROJECT_DIR}/scripts/lint-hook.mjs"';
-const codexCmd = 'node "$(git rev-parse --show-toplevel 2>/dev/null || pwd)/scripts/lint-hook.mjs"';
+const ultraciteCmd = 'pnpm exec ultracite fix --hook';
+const oldClaudeScript = 'node "${CLAUDE_PROJECT_DIR}/scripts/lint-hook.mjs"';
+const oldCodexScript = 'node "$(git rev-parse --show-toplevel 2>/dev/null || pwd)/scripts/lint-hook.mjs"';
 const agyCmd = 'node ../scripts/lint-hook.mjs --agent antigravity';
 
 assert.ok(existsSync('scripts/lint-hook.mjs'));
@@ -589,10 +587,12 @@ assert.equal(countHooks(claudeLocal.hooks.PreToolUse, 'CustomPre', 'echo custom-
 assert.equal(countHooks(claudeLocal.hooks.PreToolUse, 'Read', '${CLAUDE_PROJECT_DIR}/.claude/hooks/block-production-env-read.sh'), 1);
 assert.equal(countHooks(claudeLocal.hooks.PreToolUse, 'Bash', '${CLAUDE_PROJECT_DIR}/.claude/hooks/block-ai-pr-attribution.sh'), 1);
 assert.equal(countHooks(claudeLocal.hooks.PostToolUse, 'Write|Edit', 'echo custom-post'), 1);
-assert.equal(countHooks(claudeLocal.hooks.PostToolUse, 'Write|Edit', legacy), 0);
+assert.equal(countHooks(claudeLocal.hooks.PostToolUse, 'Write|Edit', ultraciteCmd), 0);
+assert.equal(countHooks(claudeLocal.hooks.PostToolUse, 'Write|Edit', oldClaudeScript), 0);
 
 assert.equal(countHooks(claude.hooks.PostToolUse, 'Write|Edit', 'echo custom-committed'), 1);
-assert.equal(countHooks(claude.hooks.PostToolUse, 'Write|Edit', claudeCmd), 1);
+assert.equal(countHooks(claude.hooks.PostToolUse, 'Write|Edit', ultraciteCmd), 1);
+assert.equal(countHooks(claude.hooks.PostToolUse, 'Write|Edit', oldClaudeScript), 0);
 
 assert.equal(countHooks(codex.hooks.PreToolUse, 'CustomPre', 'echo custom-pre'), 1);
 assert.equal(
@@ -604,8 +604,8 @@ assert.equal(
   1,
 );
 assert.equal(countHooks(codex.hooks.PostToolUse, 'apply_patch', 'echo custom-post'), 1);
-assert.equal(countHooks(codex.hooks.PostToolUse, 'apply_patch', legacy), 0);
-assert.equal(countHooks(codex.hooks.PostToolUse, 'apply_patch', codexCmd), 1);
+assert.equal(countHooks(codex.hooks.PostToolUse, 'apply_patch', ultraciteCmd), 1);
+assert.equal(countHooks(codex.hooks.PostToolUse, 'apply_patch', oldCodexScript), 0);
 
 assert.deepEqual(agy['custom-hook'], { PreToolUse: [] });
 assert.equal(agy['mknext-lint'].PostToolUse[0].hooks[0].command, agyCmd);

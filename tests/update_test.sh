@@ -15,7 +15,7 @@ MKNEXT_INSTALL_PREFIX="$install_prefix" "$root_dir/install.sh" >/dev/null
 release_repository="$test_dir/release.git"
 release_work="$test_dir/release"
 mkdir -p "$release_work"
-cp "$root_dir/VERSION" "$root_dir/versions.env" "$root_dir/install.sh" "$release_work/"
+cp "$root_dir/VERSION" "$root_dir/install.sh" "$release_work/"
 cp -R "$root_dir/bin" "$root_dir/lib" "$root_dir/templates" "$release_work/"
 printf '9.9.9\n' >"$release_work/VERSION"
 (

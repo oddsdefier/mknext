@@ -5,7 +5,6 @@ set -o nounset
 set -o pipefail
 
 root_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-export MKNEXT_PINNED=1
 test_dir=$(mktemp -d)
 trap 'rm -rf "$test_dir"' EXIT
 mkdir -p "$test_dir/app/src/lib"
@@ -37,7 +36,7 @@ import { readFile } from 'node:fs/promises';
 const app = process.argv[2];
 const data = JSON.parse(await readFile(`${app}/package.json`, 'utf8'));
 assert.equal(await readFile(`${app}/src/lib/utils.ts`, 'utf8'), "export { cn } from 'cnfast';\n");
-assert.equal(data.dependencies.cnfast, '0.2.0');
+assert.match(data.dependencies.cnfast ?? '', /^\d+\.\d+\.\d+$/);
 assert.equal(data.dependencies.clsx, '2.1.1');
 assert.ok(!data.dependencies['tailwind-merge']);
 assert.equal(await readFile(`${app}/src/other.ts`, 'utf8'), "export { clsx } from 'clsx';\n");

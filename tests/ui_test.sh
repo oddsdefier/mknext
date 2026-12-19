@@ -5,7 +5,6 @@ set -o nounset
 set -o pipefail
 
 root_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-export MKNEXT_PINNED=1
 test_dir=$(mktemp -d)
 trap 'rm -rf "$test_dir"' EXIT
 
@@ -40,7 +39,7 @@ mkdir -p "$test_dir/app"
 # Test 5: update displays progress feedback
 release_work="$test_dir/release"
 mkdir -p "$release_work"
-cp "$root_dir/VERSION" "$root_dir/versions.env" "$root_dir/install.sh" "$release_work/"
+cp "$root_dir/VERSION" "$root_dir/install.sh" "$release_work/"
 cp -R "$root_dir/bin" "$root_dir/lib" "$root_dir/templates" "$release_work/"
 printf '9.9.9\n' >"$release_work/VERSION"
 (

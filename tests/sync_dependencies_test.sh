@@ -5,7 +5,6 @@ set -o nounset
 set -o pipefail
 
 root_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-export MKNEXT_PINNED=1
 test_dir=$(mktemp -d)
 trap 'rm -rf "$test_dir"' EXIT
 mkdir -p "$test_dir/app/lib"
@@ -27,13 +26,13 @@ import { readFile } from 'node:fs/promises';
 const app = process.argv[2];
 const data = JSON.parse(await readFile(`${app}/package.json`, 'utf8'));
 assert.equal(await readFile(`${app}/lib/utils.ts`, 'utf8'), "export { cn } from 'cnfast';\n");
-assert.equal(data.dependencies.cnfast, '0.2.0');
+assert.match(data.dependencies.cnfast ?? '', /^\d+\.\d+\.\d+$/);
 assert.ok(!data.dependencies.cn);
 assert.equal(data.dependencies.other, '^1.0.0');
 assert.equal(data.scripts.build, 'next build --webpack');
 assert.equal(data.scripts.prepare, 'husky && node prepare.js');
 NODE
-rg -q '^pnpm install --no-frozen-lockfile --no-prod$' "$test_dir/checks.log"
+rg -q '^pnpm add --save-exact cnfast$' "$test_dir/checks.log"
 
 cp "$test_dir/package.before.json" "$test_dir/app/package.json"
 cp "$test_dir/utils.before.ts" "$test_dir/app/lib/utils.ts"

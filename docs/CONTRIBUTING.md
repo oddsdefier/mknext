@@ -41,20 +41,15 @@ They do not use ESLint or Prettier.
 
 When tool behavior changes, update:
 
-- `versions.env`
 - The package update file
 - The related template
 - The create step
 - The specification
 - The behavior test
 
-## Package pins
+## Supply-chain policy
 
-Use exact `X.Y.Z` versions in `versions.env`. They act as minimum-safe floors and offline fallbacks.
-At runtime, `create`, `sync`, and `migrate` call `lib/resolve-safe-versions.mjs` to pick the newest safe exact version (aged and without a trust downgrade) inside each package's compatible range unless `MKNEXT_PINNED=1`, `npm_config_offline=true`, or `--dry-run` is set.
-`PNPM_VERSION`, `NODE_MIN_VERSION`, `SOCKET_CLI_VERSION`, and `MKNEXT_SOURCE_REPOSITORY` are never auto-resolved.
-Check the current package version before a floor change.
-No command uses `@latest`. The shadcn create command uses the resolved exact `SHADCN_VERSION`.
+`create` and `migrate` install packages with `--save-exact` and let `pnpm` resolve current mature, trusted versions under `templates/pnpm-workspace.yaml`.
 
 Keep the minimum release age active.
 Generated apps set `minimumReleaseAgeStrict: true` to enforce release-age checks during installs.

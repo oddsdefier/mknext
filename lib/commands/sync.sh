@@ -2,6 +2,7 @@
 
 MKNEXT_SYNC_DRY_RUN=0
 MKNEXT_SYNC_BACKUP_DIR=''
+MKNEXT_SYNC_BACKED_UP=$'\n'
 
 sync_assert_local_path() {
   local relative_path=$1
@@ -24,21 +25,27 @@ sync_assert_local_path() {
 }
 
 sync_backup_file() {
-  local file=$1
+  local file=$1 parent_dir
+  if [[ "$MKNEXT_SYNC_BACKED_UP" == *$'\n'"$file"$'\n'* ]]; then
+    return 0
+  fi
   sync_assert_local_path "$file"
-  sync_assert_local_path .mknext-sync-backups
   if [[ -z "$MKNEXT_SYNC_BACKUP_DIR" ]]; then
-    mkdir -p "$PWD/.mknext-sync-backups"
+    sync_assert_local_path .mknext-sync-backups
+    [[ -d "$PWD/.mknext-sync-backups" ]] || mkdir -p "$PWD/.mknext-sync-backups"
     MKNEXT_SYNC_BACKUP_DIR=$(mktemp -d "$PWD/.mknext-sync-backups/sync-XXXXXX")
     : >"$MKNEXT_SYNC_BACKUP_DIR/.files"
   fi
-  if grep -Fxq -- "$file" "$MKNEXT_SYNC_BACKUP_DIR/.files"; then
-    return 0
-  fi
   if [[ -e "$file" ]]; then
-    mkdir -p "$MKNEXT_SYNC_BACKUP_DIR/$(dirname "$file")"
+    if [[ "$file" == */* ]]; then
+      parent_dir="$MKNEXT_SYNC_BACKUP_DIR/${file%/*}"
+    else
+      parent_dir="$MKNEXT_SYNC_BACKUP_DIR"
+    fi
+    [[ -d "$parent_dir" ]] || mkdir -p "$parent_dir"
     cp -R "$file" "$MKNEXT_SYNC_BACKUP_DIR/$file"
   fi
+  MKNEXT_SYNC_BACKED_UP+="${file}"$'\n'
   printf '%s\n' "$file" >>"$MKNEXT_SYNC_BACKUP_DIR/.files"
 }
 
@@ -60,6 +67,7 @@ sync_restore() {
 
 run_sync() (
   MKNEXT_SYNC_BACKUP_DIR=''
+  MKNEXT_SYNC_BACKED_UP=$'\n'
   trap 'sync_restore $?' EXIT
   sync_apply
 )
@@ -67,21 +75,23 @@ run_sync() (
 sync_copy_template() {
   local relative_path=$1
   local destination="$PWD/$relative_path"
+  local dest_dir=${destination%/*}
 
-  sync_assert_local_path "$relative_path"
   if ((MKNEXT_SYNC_DRY_RUN == 1)); then
+    sync_assert_local_path "$relative_path"
     log_info "DRY RUN sync: $relative_path"
     return 0
   fi
 
   sync_backup_file "$relative_path"
-  mkdir -p "$(dirname "$destination")"
+  [[ -d "$dest_dir" ]] || mkdir -p "$dest_dir"
   cp "$ROOT_DIR/templates/$relative_path" "$destination"
 }
 
 sync_copy_template_if_missing() {
   local relative_path=$1
   local destination="$PWD/$relative_path"
+  local dest_dir=${destination%/*}
 
   sync_assert_local_path "$relative_path"
   if [[ -e "$destination" ]]; then
@@ -93,11 +103,11 @@ sync_copy_template_if_missing() {
   fi
 
   sync_backup_file "$relative_path"
-  mkdir -p "$(dirname "$destination")"
+  [[ -d "$dest_dir" ]] || mkdir -p "$dest_dir"
   cp "$ROOT_DIR/templates/$relative_path" "$destination"
 }
 
-sync_merge_knip_config() {
+sync_prepare_knip_config() {
   local destination="$PWD/knip.json"
   sync_assert_local_path knip.json
   if [[ ! -f "$destination" ]]; then
@@ -109,39 +119,6 @@ sync_merge_knip_config() {
     return 0
   fi
   sync_backup_file knip.json
-  node --input-type=module - "$ROOT_DIR/templates/knip.json" "$destination" <<'NODE'
-import { readFile, writeFile } from 'node:fs/promises';
-
-const [templatePath, targetPath] = process.argv.slice(2);
-const template = JSON.parse(await readFile(templatePath, 'utf8'));
-const current = JSON.parse(await readFile(targetPath, 'utf8'));
-
-const unionStrings = (existing, managed) => {
-  const list = Array.isArray(existing) ? [...existing] : [];
-  for (const item of Array.isArray(managed) ? managed : []) {
-    if (!list.includes(item)) list.push(item);
-  }
-  return list;
-};
-
-const merged = { ...template, ...current };
-if (template.ignore) merged.ignore = unionStrings(current.ignore, template.ignore);
-if (template.ignoreDependencies) {
-  merged.ignoreDependencies = unionStrings(current.ignoreDependencies, template.ignoreDependencies);
-}
-if (template.ignoreBinaries) {
-  merged.ignoreBinaries = unionStrings(current.ignoreBinaries, template.ignoreBinaries);
-}
-if (template.ignoreIssues && typeof template.ignoreIssues === 'object') {
-  const nextIssues = { ...(current.ignoreIssues ?? {}) };
-  for (const [pattern, issues] of Object.entries(template.ignoreIssues)) {
-    nextIssues[pattern] = unionStrings(nextIssues[pattern], issues);
-  }
-  merged.ignoreIssues = nextIssues;
-}
-
-await writeFile(targetPath, `${JSON.stringify(merged, null, 2)}\n`);
-NODE
 }
 
 sync_write_marker() {
@@ -177,23 +154,21 @@ sync_apply() {
   fi
   if ((MKNEXT_SYNC_DRY_RUN == 0)); then
     sync_assert_local_path package.json
-    node --input-type=module - "$PWD/package.json" <<'NODE'
+    local file class_files
+    class_files=$(node --input-type=module - "$PWD/package.json" "$ROOT_DIR/lib/class-utilities.mjs" <<'NODE'
 import { readFile } from 'node:fs/promises';
+import { pathToFileURL } from 'node:url';
 const data = JSON.parse(await readFile(process.argv[2], 'utf8'));
 if (data.packageManager && !data.packageManager.startsWith('pnpm@')) {
   throw new Error('sync supports pnpm projects; use migrate for npm lint tools');
 }
-NODE
-    local file class_files
-    for file in package.json pnpm-lock.yaml .mknext; do
-      sync_backup_file "$file"
-    done
-    class_files=$(node --input-type=module - "$ROOT_DIR/lib/class-utilities.mjs" <<'NODE'
-import { pathToFileURL } from 'node:url';
-const { classUtilityFiles } = await import(pathToFileURL(process.argv[2]));
+const { classUtilityFiles } = await import(pathToFileURL(process.argv[3]));
 process.stdout.write(classUtilityFiles.join('\n'));
 NODE
     )
+    for file in package.json pnpm-lock.yaml .mknext; do
+      sync_backup_file "$file"
+    done
     while IFS= read -r file; do
       sync_backup_file "$file"
     done <<<"$class_files"
@@ -206,7 +181,7 @@ NODE
   sync_copy_template_if_missing vitest.setup.ts
   sync_copy_template_if_missing vitest.server-only.ts
   sync_copy_template doctor.config.ts
-  sync_merge_knip_config
+  sync_prepare_knip_config
   sync_copy_template oxlint.complexity.config.ts
 
   if [[ -d "$ROOT_DIR/templates/tools/oxlint/anti-slop" ]]; then
@@ -245,17 +220,6 @@ NODE
   sync_copy_template .gitleaks.toml
   sync_copy_template docs/SECURITY.md
   sync_copy_template docs/mknext.md
-  if mknext_has_addon supabase; then
-    sync_copy_template docs/SUPABASE-SECURITY.md
-    if ((MKNEXT_SYNC_DRY_RUN == 0)); then
-      sync_assert_local_path .github/workflows/supabase.yml
-      sync_backup_file .github/workflows/supabase.yml
-      mkdir -p "$PWD/.github/workflows"
-      cp "$ROOT_DIR/templates/addons/supabase/.github/workflows/supabase.yml" "$PWD/.github/workflows/supabase.yml"
-    else
-      log_info 'DRY RUN sync: .github/workflows/supabase.yml'
-    fi
-  fi
   sync_copy_template scripts/configure-main-protection.sh
   if ((MKNEXT_SYNC_DRY_RUN == 0)); then
     chmod +x "$PWD/scripts/configure-main-protection.sh" 2>/dev/null || true
@@ -322,28 +286,55 @@ NODE
     log_info 'DRY RUN sync: scripts/lint-hook.mjs and agent lint hooks'
   fi
   sync_copy_template .agents/skills/mknext/SKILL.md
+  if [[ "$MKNEXT_CONFIG_BACKEND" != none ]]; then
+    if ((MKNEXT_SYNC_DRY_RUN == 0)); then
+      local backend_skill_rel
+      backend_skill_rel=$(mknext_backend_skill_rel "$MKNEXT_CONFIG_BACKEND")
+      if [[ ! -L "$PWD/.agents" && ! -L "$PWD/.agents/skills" && ! -L "$PWD/$backend_skill_rel" ]]; then
+        if [[ ! -e "$PWD/.agents" ]]; then
+          sync_backup_file .agents
+        elif [[ ! -e "$PWD/.agents/skills" ]]; then
+          sync_backup_file .agents/skills
+        else
+          sync_backup_file "$backend_skill_rel"
+        fi
+      fi
+      mknext_install_backend_skill "$PWD" "$MKNEXT_CONFIG_BACKEND" 0
+    else
+      mknext_install_backend_skill "$PWD" "$MKNEXT_CONFIG_BACKEND" 1
+    fi
+  fi
 
   sync_vercel_config
   if ((MKNEXT_SYNC_DRY_RUN == 0)); then
-    local workspace_file="$ROOT_DIR/templates/pnpm-workspace.yaml"
-    if [[ -f "$PWD/pnpm-workspace.yaml" ]]; then
-      workspace_file="$PWD/pnpm-workspace.yaml"
+    local install_plan="$MKNEXT_SYNC_BACKUP_DIR/.install-plan"
+    local plan_key plan_val plan_prod='' plan_dev=''
+    local -a prod_add=() dev_add=()
+    node "$ROOT_DIR/lib/update-package.mjs" "$PWD" --sync \
+      --knip-template "$ROOT_DIR/templates/knip.json" \
+      --install-plan "$install_plan"
+    if [[ -f "$install_plan" ]]; then
+      while IFS='=' read -r plan_key plan_val; do
+        case "$plan_key" in
+          prod) plan_prod=$plan_val ;;
+          dev) plan_dev=$plan_val ;;
+        esac
+      done <"$install_plan"
     fi
-    local -a sync_version_vars=("${MKNEXT_SYNC_VERSION_VARS[@]}")
-    if mknext_has_addon supabase; then
-      sync_version_vars+=("${MKNEXT_SUPABASE_VERSION_VARS[@]}")
+    if [[ -n "$plan_prod" ]]; then
+      read -r -a prod_add <<<"$plan_prod"
+      mknext_pnpm_add "$PWD" --save-exact "${prod_add[@]}"
     fi
-    load_resolved_versions \
-      --workspace "$workspace_file" \
-      --existing-package "$PWD/package.json" \
-      "${sync_version_vars[@]}"
-    update_knip_schema "$PWD/knip.json"
-    node "$ROOT_DIR/lib/update-package.mjs" "$PWD" --sync
-    if mknext_has_addon supabase; then
-      sync_backup_file .env.example
-      node "$ROOT_DIR/lib/add-supabase.mjs" "$PWD" "$ROOT_DIR"
+    if [[ -n "$plan_dev" ]]; then
+      read -r -a dev_add <<<"$plan_dev"
+      mknext_pnpm_add "$PWD" --save-dev --save-exact "${dev_add[@]}"
+      case " $plan_dev " in
+        *' knip '*) update_knip_schema "$PWD/knip.json" ;;
+      esac
     fi
-    pnpm install --no-frozen-lockfile --no-prod
+    if [[ -z "$plan_prod" && -z "$plan_dev" ]]; then
+      pnpm install --no-frozen-lockfile --no-prod
+    fi
     if [[ -x "$PWD/node_modules/.bin/oxfmt" ]]; then
       local -a format_files=()
       while IFS= read -r file; do
@@ -365,7 +356,7 @@ NODE
     sync_write_marker
     log_success 'Updated project files from mknext templates.'
   else
-    log_info 'DRY RUN sync: update package pins and format files'
+    log_info 'DRY RUN sync: update package config and format files'
     sync_write_marker
     log_info 'Dry run complete: no project files modified.'
   fi

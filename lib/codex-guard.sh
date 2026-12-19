@@ -3,14 +3,35 @@
 has_codex_dir() {
   local target_dir=${1:-"$PWD"}
   local codex_dir="$target_dir/.codex"
-  local entries
+  local entries hooks_file canonical_lint_only
   [[ -d "$codex_dir" ]] || return 1
   if [[ -L "$codex_dir" ]]; then
     return 0
   fi
   entries=$(ls -A "$codex_dir" 2>/dev/null || true)
   if [[ "$entries" == 'hooks.json' ]]; then
-    ! node "$ROOT_DIR/lib/merge-agent-lint-hooks.mjs" --is-codex-lint-only "$codex_dir/hooks.json"
+    hooks_file="$codex_dir/hooks.json"
+    if [[ ! -L "$hooks_file" && -f "$hooks_file" ]]; then
+      canonical_lint_only='{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "apply_patch",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "pnpm exec ultracite fix --hook"
+          }
+        ]
+      }
+    ]
+  }
+}'
+      if [[ "$(<"$hooks_file")" == "$canonical_lint_only" ]]; then
+        return 1
+      fi
+    fi
+    ! node "$ROOT_DIR/lib/merge-agent-lint-hooks.mjs" --is-codex-lint-only "$hooks_file"
     return
   fi
   return 0

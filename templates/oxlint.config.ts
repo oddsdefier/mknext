@@ -36,7 +36,7 @@ const curatedDisabledVitestRules = {
   'vitest/prefer-mock-return-shorthand': 'off',
   'vitest/prefer-to-be-falsy': 'off',
   'vitest/prefer-to-be-truthy': 'off',
-  'vitest/warn-todo': 'off',
+  'vitest/prefer-todo': 'off',
 } satisfies OxlintConfig['rules'];
 
 const curatedDisabledRules = {
@@ -105,7 +105,6 @@ const curatedDisabledRules = {
   'react/prefer-es6-class': 'off',
   'react/react-in-jsx-scope': 'off',
   'react/state-in-constructor': 'off',
-  'react/todo': 'off',
   'require-await': 'off',
   'sort-vars': 'off',
   'typescript/ban-tslint-comment': 'off',
@@ -116,7 +115,6 @@ const curatedDisabledRules = {
   'typescript/no-implied-eval': 'off',
   'typescript/no-invalid-void-type': 'off',
   'typescript/no-restricted-types': 'off',
-  'typescript/no-unsafe-class-instance-assignment': 'off',
   'typescript/non-nullable-type-assertion-style': 'off',
   'typescript/only-throw-error': 'off',
   'typescript/prefer-promise-reject-errors': 'off',
@@ -128,7 +126,6 @@ const curatedDisabledRules = {
   'unicorn/empty-brace-spaces': 'off',
   'unicorn/no-anonymous-default-export': 'off',
   'unicorn/no-immediate-mutation': 'off',
-  'unicorn/no-instanceof-array': 'off',
   'unicorn/no-instanceof-builtins': 'off',
   'unicorn/no-lonely-if': 'off',
   'unicorn/no-negated-condition': 'off',
@@ -176,6 +173,7 @@ const config = defineConfig({
     'supabase/functions/**',
     'supabase/.temp/**',
     'supabase/.branches/**',
+    'convex/_generated/**',
     'types/supabase.ts',
     'src/types/supabase.ts',
     '**/database.types.ts',
@@ -281,6 +279,7 @@ const config = defineConfig({
     'typescript/no-import-type-side-effects': 'off',
     'typescript/no-namespace': 'error',
     'typescript/no-this-alias': 'error',
+    'typescript/no-unsafe-class-instance-assignment': 'error',
     'typescript/parameter-properties': 'warn',
     'typescript/no-misused-promises': [
       'error',
@@ -349,6 +348,7 @@ const config = defineConfig({
     'react/require-render-return': 'off',
     'react/void-use-memo': 'warn',
     'unicorn/no-array-callback-reference': 'warn',
+    'unicorn/no-instanceof-array': 'error',
     'unicorn/no-object-as-default-parameter': 'warn',
     'unicorn/prefer-response-static-json': 'warn',
     'unicorn/prefer-ternary': ['error', 'only-single-line'],
@@ -437,6 +437,7 @@ const config = defineConfig({
         'vitest/prefer-hooks-in-order': 'warn',
         'vitest/prefer-hooks-on-top': 'warn',
         'vitest/valid-expect': ['error', { maxArgs: 2 }],
+        'vitest/warn-todo': 'error',
       },
     },
     {

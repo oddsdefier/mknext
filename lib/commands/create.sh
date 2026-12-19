@@ -3,18 +3,20 @@
 MKNEXT_CREATE_DRY_RUN=0
 MKNEXT_CREATE_FORCE=0
 MKNEXT_CREATE_YES=0
-MKNEXT_CREATE_SUPABASE=0
 MKNEXT_CREATE_NAME=''
 MKNEXT_CREATE_TARGET=''
 MKNEXT_CREATE_FINAL_TARGET=''
 MKNEXT_SET_PRESET=0
 MKNEXT_SET_REGION=0
+MKNEXT_SET_BACKEND=0
+MKNEXT_SET_AGENT=0
 
 copy_template_file() {
   local relative_path=$1
   local destination="$MKNEXT_CREATE_TARGET/$relative_path"
+  local dest_dir=${destination%/*}
 
-  mkdir -p "$(dirname "$destination")"
+  [[ -d "$dest_dir" ]] || mkdir -p "$dest_dir"
   cp "$ROOT_DIR/templates/$relative_path" "$destination"
 }
 
@@ -77,18 +79,23 @@ create_resolve_name() {
 create_ensure_pnpm() {
   local pnpm_version=''
 
-  if command -v pnpm >/dev/null 2>&1; then
-    pnpm_version=$(pnpm --version 2>/dev/null | tail -n 1 | tr -d '\r')
-    if [[ "$pnpm_version" == "$PNPM_VERSION" ]]; then
-      return 0
-    fi
+  if pnpm_version=$(mknext_detect_pnpm_version); then
+    PNPM_VERSION=$pnpm_version
+    export PNPM_VERSION
+    return 0
   fi
 
   command -v corepack >/dev/null 2>&1 || {
-    log_error "pnpm $PNPM_VERSION is not on PATH and corepack is not available"
+    log_error 'pnpm is not on PATH and corepack is not available'
     return 1
   }
-  corepack prepare "pnpm@$PNPM_VERSION" --activate
+  corepack enable pnpm
+  pnpm_version=$(mknext_detect_pnpm_version) || {
+    log_error 'pnpm could not be activated via corepack'
+    return 1
+  }
+  PNPM_VERSION=$pnpm_version
+  export PNPM_VERSION
 }
 
 create_app_directory() {
@@ -103,18 +110,11 @@ create_app_directory() {
 
 create_shadcn_app() {
   log_info "  → Downloading Next.js template and shadcn preset ($MKNEXT_CONFIG_PRESET)..."
-  (
-    cd "$(dirname "$MKNEXT_CREATE_TARGET")" || exit 1
-    PNPM_CONFIG_MINIMUM_RELEASE_AGE=4320 \
-      PNPM_CONFIG_MINIMUM_RELEASE_AGE_STRICT=true \
-      PNPM_CONFIG_TRUST_POLICY=no-downgrade \
-      PNPM_CONFIG_TRUST_POLICY_IGNORE_AFTER=43200 \
-      pnpm dlx "shadcn@$SHADCN_VERSION" init \
-      --preset "$MKNEXT_CONFIG_PRESET" \
-      --template next \
-      --name "$(basename "$MKNEXT_CREATE_TARGET")" \
-      --yes
-  )
+  mknext_run_shadcn_dlx "$(dirname "$MKNEXT_CREATE_TARGET")" init \
+    --preset "$MKNEXT_CONFIG_PRESET" \
+    --template next \
+    --name "$(basename "$MKNEXT_CREATE_TARGET")" \
+    --yes
   rm -f \
     "$MKNEXT_CREATE_TARGET/eslint.config.mjs" \
     "$MKNEXT_CREATE_TARGET/.prettierignore" \
@@ -126,12 +126,9 @@ create_shadcn_app() {
   copy_template_file .env.example
   copy_template_file lib/utils.ts
   create_root_metadata
-  node "$ROOT_DIR/lib/update-package.mjs" "$MKNEXT_CREATE_TARGET" --package-manager-only
-  PNPM_CONFIG_MINIMUM_RELEASE_AGE=4320 \
-    PNPM_CONFIG_MINIMUM_RELEASE_AGE_STRICT=true \
-    PNPM_CONFIG_TRUST_POLICY=no-downgrade \
-    PNPM_CONFIG_TRUST_POLICY_IGNORE_AFTER=43200 \
-    run_in_app pnpm dlx "shadcn@$SHADCN_VERSION" eject --yes
+  MKNEXT_APP_NAME=$(basename "$MKNEXT_CREATE_FINAL_TARGET") \
+    node "$ROOT_DIR/lib/update-package.mjs" "$MKNEXT_CREATE_TARGET" --package-manager-only
+  mknext_run_shadcn_dlx "$MKNEXT_CREATE_TARGET" eject --yes
 }
 
 create_root_metadata() {
@@ -151,9 +148,6 @@ create_root_metadata() {
 
 create_install_base_dependencies() {
   log_info '  → Resolving workspace packages and creating project marker...'
-  if ((MKNEXT_CREATE_SUPABASE == 1)); then
-    mknext_register_addon supabase
-  fi
   mknext_write_marker_file "$MKNEXT_CREATE_TARGET/.mknext"
   run_in_app pnpm install
 }
@@ -163,65 +157,34 @@ create_minimum_release_config() {
 }
 
 create_install_pinned_tools() {
-  log_info '  → Installing pinned packages (React, Next.js, Oxlint, Oxfmt, Vitest, Knip)...'
-  run_in_app pnpm add --save-exact \
-    "class-variance-authority@$CVA_VERSION" \
-    "cnfast@$CNFAST_VERSION" \
-    "next@$NEXT_VERSION" \
-    "react@$REACT_VERSION" \
-    "react-dom@$REACT_DOM_VERSION" \
-    "server-only@$SERVER_ONLY_VERSION"
-  run_in_app pnpm add --save-dev --save-exact \
-    "@changesets/cli@$CHANGESETS_VERSION" \
-    "@cloudflare/oxlint-config@$CLOUDFLARE_OXLINT_CONFIG_VERSION" \
-    "@interfere/landmines@$LANDMINES_VERSION" \
-    "@oxlint/plugins@$OXlint_PLUGINS_VERSION" \
-    "@tailwindcss/postcss@$TAILWIND_POSTCSS_VERSION" \
-    "@testing-library/dom@$TESTING_LIBRARY_DOM_VERSION" \
-    "@testing-library/jest-dom@$TESTING_LIBRARY_JEST_DOM_VERSION" \
-    "@testing-library/react@$TESTING_LIBRARY_REACT_VERSION" \
-    "@testing-library/user-event@$TESTING_LIBRARY_USER_EVENT_VERSION" \
-    "@types/node@$TYPES_NODE_VERSION" \
-    "@types/react@$TYPES_REACT_VERSION" \
-    "@types/react-dom@$TYPES_REACT_DOM_VERSION" \
-    "@vitejs/plugin-react@$VITE_REACT_VERSION" \
-    "@vitest/coverage-v8@$VITEST_COVERAGE_V8_VERSION" \
-    "babel-plugin-react-compiler@$REACT_COMPILER_VERSION" \
-    "husky@$HUSKY_VERSION" \
-    "jsdom@$JSDOM_VERSION" \
-    "knip@$KNIP_VERSION" \
-    "lint-staged@$LINT_STAGED_VERSION" \
-    "oxfmt@$OXFMT_VERSION" \
-    "oxlint@$OXlint_VERSION" \
-    "oxlint-tsgolint@$OXlint_TSGOLINT_VERSION" \
-    "react-doctor@$REACT_DOCTOR_VERSION" \
-    "react-grab@$REACT_GRAB_VERSION" \
-    "tailwindcss@$TAILWIND_VERSION" \
-    "typescript@$TYPESCRIPT_VERSION" \
-    "ultracite@$ULTRACITE_VERSION" \
-    "vitest@$VITEST_VERSION"
-  if ((MKNEXT_CREATE_SUPABASE == 1)); then
-    run_in_app pnpm add --save-exact \
-      "@supabase/ssr@$SUPABASE_SSR_VERSION" \
-      "@supabase/supabase-js@$SUPABASE_JS_VERSION" \
-      "zod@$ZOD_VERSION"
-    run_in_app pnpm add --save-dev --save-exact \
-      "supabase@$SUPABASE_CLI_VERSION"
-  fi
-  node "$ROOT_DIR/lib/update-package.mjs" "$MKNEXT_CREATE_TARGET"
-  if ((MKNEXT_CREATE_SUPABASE == 1)); then
-    node "$ROOT_DIR/lib/add-supabase.mjs" "$MKNEXT_CREATE_TARGET" "$ROOT_DIR"
-  fi
-  if [[ -f "$MKNEXT_CREATE_TARGET/pnpm-lock.yaml" ]]; then
-    run_in_app pnpm install --lockfile-only --ignore-scripts
-  fi
+  log_info '  → Installing packages with --save-exact (React, Next.js, Oxlint, Oxfmt, Vitest, Knip)...'
+  local install_plan plan_key plan_val plan_prod='' plan_dev=''
+  local -a prod_pkgs=() dev_pkgs=()
+  install_plan=$(mktemp)
+  MKNEXT_APP_NAME=$(basename "$MKNEXT_CREATE_FINAL_TARGET") \
+    node "$ROOT_DIR/lib/update-package.mjs" "$MKNEXT_CREATE_TARGET" --install-plan "$install_plan"
+  while IFS='=' read -r plan_key plan_val; do
+    case "$plan_key" in
+      prod) plan_prod=$plan_val ;;
+      dev) plan_dev=$plan_val ;;
+    esac
+  done <"$install_plan"
+  rm -f "$install_plan"
+  read -r -a prod_pkgs <<<"$plan_prod"
+  read -r -a dev_pkgs <<<"$plan_dev"
+  mknext_pnpm_add "$MKNEXT_CREATE_TARGET" --save-dev --save-exact "${dev_pkgs[@]}"
+  mknext_pnpm_add "$MKNEXT_CREATE_TARGET" --save-exact "${prod_pkgs[@]}"
 }
 
 create_oxlint() {
   local components="$MKNEXT_CREATE_TARGET/components"
   if [[ -f "$components/ui/button.tsx" ]]; then
-    sed -i.bak 's/import { cva, type VariantProps } from "class-variance-authority"/import { cva } from "class-variance-authority"\
-import type { VariantProps } from "class-variance-authority"/' "$components/ui/button.tsx"
+    sed -i.bak \
+      -e 's/import { cva, type VariantProps } from "class-variance-authority"/import { cva } from "class-variance-authority"\
+import type { VariantProps } from "class-variance-authority"/' \
+      -e 's|import { cn } from "cn"|import { cn } from "@/lib/utils"|' \
+      -e "s|import { cn } from 'cn'|import { cn } from '@/lib/utils'|" \
+      "$components/ui/button.tsx"
     rm "$components/ui/button.tsx.bak"
   fi
   if [[ -f "$components/theme-provider.tsx" ]]; then
@@ -295,10 +258,6 @@ create_pull_request_files() {
     install_codex_guard "$MKNEXT_CREATE_TARGET"
   fi
   install_agent_lint_hooks "$MKNEXT_CREATE_TARGET"
-  if ((MKNEXT_CREATE_SUPABASE == 1)); then
-    copy_supabase_addon_templates "$MKNEXT_CREATE_TARGET" 0 0
-    node "$ROOT_DIR/lib/add-supabase.mjs" "$MKNEXT_CREATE_TARGET" "$ROOT_DIR"
-  fi
 }
 
 create_project_guidance() {
@@ -307,6 +266,9 @@ create_project_guidance() {
   copy_template_file CONTEXT.md
   copy_template_file docs/mknext.md
   copy_template_file .agents/skills/mknext/SKILL.md
+  if [[ "$MKNEXT_CONFIG_BACKEND" != none ]]; then
+    mknext_install_backend_skill "$MKNEXT_CREATE_TARGET" "$MKNEXT_CONFIG_BACKEND" 0
+  fi
 }
 
 create_vercel_config() {
@@ -365,6 +327,9 @@ create_git_setup() {
     run_in_app git init --quiet
   fi
   run_in_app git branch -M main
+  if [[ -x "$MKNEXT_CREATE_TARGET/node_modules/.bin/husky" ]]; then
+    run_in_app "$MKNEXT_CREATE_TARGET/node_modules/.bin/husky" >/dev/null
+  fi
 
   if [[ "$MKNEXT_CONFIG_MODE" == guided && "$MKNEXT_CREATE_YES" -eq 0 && -t 0 ]]; then
     printf 'Make the first commit on main? [Y/n] '
@@ -391,6 +356,9 @@ create_finalize() {
 
   if [[ -t 1 && "${MKNEXT_QUIET:-0}" -eq 0 && "${MKNEXT_CREATE_DRY_RUN:-0}" -eq 0 ]]; then
     ui_success_summary "$MKNEXT_CREATE_FINAL_TARGET"
+  fi
+  if [[ "$MKNEXT_CONFIG_BACKEND" != none ]]; then
+    mknext_handoff_backend_agent "$MKNEXT_CREATE_FINAL_TARGET" "$MKNEXT_CONFIG_BACKEND" "$MKNEXT_CONFIG_AGENT"
   fi
 }
 
@@ -439,7 +407,6 @@ create_cleanup_stage() {
 
 run_create() {
   local project_name=$MKNEXT_CREATE_NAME
-  local -a create_version_vars=()
 
   if [[ ( -t 0 && -t 1 && "$MKNEXT_CREATE_YES" -eq 0 && -z "$project_name" ) || ( "$MKNEXT_CONFIG_MODE" == guided && -t 0 && -t 1 && "$MKNEXT_CREATE_YES" -eq 0 ) ]]; then
     ui_banner
@@ -469,6 +436,15 @@ run_create() {
         ui_prompt "Vercel deployment region" "$MKNEXT_CONFIG_REGION" MKNEXT_CONFIG_REGION
       fi
     fi
+
+    if ((MKNEXT_CREATE_DRY_RUN == 0 && MKNEXT_SET_BACKEND == 0)) && [[ "$MKNEXT_CONFIG_BACKEND" == none ]]; then
+      mknext_prompt_backend_choice MKNEXT_CONFIG_BACKEND
+    fi
+  fi
+
+  if [[ -t 0 && -t 1 && "$MKNEXT_CREATE_YES" -eq 0 && "$MKNEXT_CREATE_DRY_RUN" -eq 0 ]] &&
+    [[ "$MKNEXT_CONFIG_BACKEND" != none && "$MKNEXT_SET_AGENT" -eq 0 && "$MKNEXT_CONFIG_AGENT" == none ]]; then
+    mknext_prompt_agent_choice MKNEXT_CONFIG_AGENT
   fi
 
   if [[ -z "$project_name" ]]; then
@@ -491,17 +467,10 @@ run_create() {
     run_create_step 1 "Resolve project name: $project_name" create_resolve_name
     run_create_step 2 'Ensure pnpm is available' create_ensure_pnpm
     run_create_step 3 'Create the app directory and marker' create_app_directory
-    if ((MKNEXT_CREATE_DRY_RUN == 0)); then
-      create_version_vars=("${MKNEXT_CREATE_VERSION_VARS[@]}")
-      if ((MKNEXT_CREATE_SUPABASE == 1)); then
-        create_version_vars+=("${MKNEXT_SUPABASE_VERSION_VARS[@]}")
-      fi
-      load_resolved_versions --workspace "$ROOT_DIR/templates/pnpm-workspace.yaml" "${create_version_vars[@]}"
-    fi
     run_create_step 4 'Scaffold Next.js with shadcn' create_shadcn_app
     run_create_step 5 'Install base dependencies' create_install_base_dependencies
     run_create_step 6 'Check minimum release age' create_minimum_release_config
-    run_create_step 7 'Apply pinned tool versions' create_install_pinned_tools
+    run_create_step 7 'Install exact tool packages' create_install_pinned_tools
     run_create_step 8 'Configure oxlint and anti-slop' create_oxlint
     run_create_step 9 'Configure oxfmt' create_oxfmt
     run_create_step 10 'Add the Vitest test harness' create_vitest

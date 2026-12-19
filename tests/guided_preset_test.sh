@@ -5,7 +5,6 @@ set -o nounset
 set -o pipefail
 
 root_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-export MKNEXT_PINNED=1
 python3 - "$root_dir" <<'PY'
 import errno
 import os
@@ -57,6 +56,7 @@ with tempfile.TemporaryDirectory() as temporary:
                 for prompt, answer in [
                     ('shadcn preset code', 'chosenPreset\n'),
                     ('Vercel deployment region', '\n'),
+                    ('Choose a backend', '\n'),
                     ('Add the current Tailscale', 'n\n'),
                     ('Make the first commit', 'n\n'),
                 ]:

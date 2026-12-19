@@ -74,7 +74,7 @@ mkdir -p "$bin_dir"
 new_share="${share_dir}.new.$$"
 rm -rf "$new_share"
 mkdir -p "$new_share"
-cp "$SOURCE_DIR/VERSION" "$SOURCE_DIR/versions.env" "$new_share/"
+cp "$SOURCE_DIR/VERSION" "$new_share/"
 cp -R "$SOURCE_DIR/bin" "$SOURCE_DIR/lib" "$SOURCE_DIR/templates" "$new_share/"
 chmod +x "$new_share/bin/mknext"
 if [[ -d "$new_share/templates/.claude/hooks" ]]; then

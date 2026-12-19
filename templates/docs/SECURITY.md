@@ -20,4 +20,4 @@ After you create the GitHub repository and run its workflow once, protect `main`
 ./scripts/configure-main-protection.sh OWNER/REPOSITORY
 ```
 
-The script requires the `security` and `quality` checks. Pass `--check supabase` if you enabled the Supabase addon (`mknext add supabase`). See `docs/SUPABASE-SECURITY.md` for Supabase RLS, auth, and database CI rules. It also requires one approval, resolved conversations, and current branch status. It blocks force pushes and branch deletion.
+The script requires the `security` and `quality` checks. Pass `--check <job>` for any extra backend workflow check you add. If you installed a backend setup skill with `mknext add <backend>`, follow `.agents/skills/setup-<backend>/REFERENCE.md` for backend security rules. It also requires one approval, resolved conversations, and current branch status. It blocks force pushes and branch deletion.

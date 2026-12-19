@@ -5,7 +5,6 @@ set -o nounset
 set -o pipefail
 
 root_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-export MKNEXT_PINNED=1
 test_dir=$(mktemp -d)
 trap 'rm -rf "$test_dir"' EXIT
 

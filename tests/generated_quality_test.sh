@@ -5,7 +5,6 @@ set -o nounset
 set -o pipefail
 
 root_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-export MKNEXT_PINNED=1
 test_dir=$(mktemp -d)
 trap 'rm -rf "$test_dir"' EXIT
 
@@ -81,7 +80,7 @@ for (const doctorRule of [
 ]) {
   if (!doctorConfig.includes(doctorRule)) throw new Error(`doctor.config.ts missing ${doctorRule}`);
 }
-if (packageData.dependencies['server-only'] !== '0.0.1') throw new Error('server-only is not pinned');
+if (!/^\d+\.\d+\.\d+$/.test(packageData.dependencies['server-only'] ?? '')) throw new Error('server-only is not exact semver');
 for (const testDep of [
   '@testing-library/react',
   '@testing-library/dom',
@@ -110,7 +109,7 @@ if (!layout.includes(`title: '${path.basename(appDirectory)}'`)) {
 if (doctorConfig.includes("from 'react-doctor'")) {
   throw new Error('React Doctor config uses a missing run-time export');
 }
-if (packageData.devDependencies.knip !== '6.56.0') throw new Error('Knip is not pinned');
+if (!/^\d+\.\d+\.\d+$/.test(packageData.devDependencies.knip ?? '')) throw new Error('Knip is not exact semver');
 if (packageData.scripts.knip !== 'knip') throw new Error('Knip command is missing');
 if (oxfmtConfig.$schema !== './node_modules/oxfmt/configuration_schema.json') {
   throw new Error('Oxfmt config is missing schema reference');
@@ -124,14 +123,14 @@ if (JSON.stringify(oxfmtConfig.sortTailwindcss.functions) !== JSON.stringify(['c
 if (!oxfmtConfig.sortImports?.internalPattern?.includes('@/')) {
   throw new Error('Oxfmt does not configure sortImports for @/ aliases');
 }
-if (packageData.dependencies.cnfast !== '0.2.0') throw new Error('cnfast is not pinned');
+if (!/^\d+\.\d+\.\d+$/.test(packageData.dependencies.cnfast ?? '')) throw new Error('cnfast is not exact semver');
 for (const dependency of ['cn', 'clsx', 'tailwind-merge']) {
   if (dependency in packageData.dependencies || dependency in packageData.devDependencies) {
     throw new Error(`${dependency} was not replaced by cnfast`);
   }
 }
-if (packageData.devDependencies['react-grab'] !== '0.2.0') {
-  throw new Error('React Grab is not a pinned dev dependency');
+if (!/^\d+\.\d+\.\d+$/.test(packageData.devDependencies['react-grab'] ?? '')) {
+  throw new Error('React Grab is not an exact dev dependency');
 }
 if (utils !== "export { cn } from 'cnfast';\n") throw new Error('the cn utility does not use cnfast');
 if (!knipConfig.ignoreBinaries.includes('mknext')) throw new Error('Knip config is missing');
@@ -324,12 +323,17 @@ for (const profile of [base, audit]) {
 }
 assert.deepEqual(base.rules['jsx_a11y/alt-text'], ['deny', { img: ['Image'] }]);
 assert.equal(base.rules['typescript/prefer-namespace-keyword'], 'allow');
+assert.equal(base.rules['typescript/no-unsafe-class-instance-assignment'], 'deny');
+assert.equal(base.rules['unicorn/no-instanceof-array'], 'deny');
+assert.equal(base.rules['react/todo'], 'deny');
 const baseTestOverrides = base.overrides.filter(
   override => override.files.some(file => file.includes('test,spec')),
 );
 assert.equal(baseTestOverrides.at(-2)?.rules['vitest/prefer-to-be-truthy'], 'allow');
 assert.equal(baseTestOverrides.at(-2)?.rules['vitest/no-commented-out-tests'], 'allow');
 assert.equal(baseTestOverrides.at(-2)?.rules['vitest/no-conditional-expect'], 'allow');
+assert.equal(baseTestOverrides.at(-2)?.rules['vitest/prefer-todo'], 'allow');
+assert.equal(baseTestOverrides.at(-2)?.rules['vitest/warn-todo'], 'deny');
 assert.deepEqual(baseTestOverrides.at(-2)?.rules['no-empty-function'], [
   'warn',
   { allow: ['arrowFunctions', 'functions', 'methods'] },
@@ -341,12 +345,15 @@ const auditTestOverride = audit.overrides.find(
 );
 assert.equal(auditTestOverride?.rules['vitest/expect-expect'], 'warn');
 assert.deepEqual(auditTestOverride?.rules['vitest/valid-expect'], ['deny', { maxArgs: 2 }]);
+assert.equal(auditTestOverride?.rules['vitest/warn-todo'], 'deny');
 const auditPromotedVitest = audit.overrides.findLast(
   override => 'vitest/expect-expect' in override.rules,
 );
 assert.equal(auditPromotedVitest?.rules['vitest/expect-expect'], 'deny');
 assert.deepEqual(auditPromotedVitest?.rules['vitest/valid-expect'], ['deny', { maxArgs: 2 }]);
+assert.equal(auditPromotedVitest?.rules['vitest/warn-todo'], 'deny');
 assert.equal(audit.rules['nextjs/no-page-custom-font'], 'allow');
+assert.equal(audit.rules['react/todo'], 'deny');
 NODE
 
 cmp -s "$root_dir/templates/.gitignore" "$test_dir/app/.gitignore"

@@ -9,6 +9,7 @@
   },
   "scripts": {
     "test": "for test in tests/*_test.sh; do bash \"$test\" || exit 1; done",
+    "sync:shared": "node scripts/sync-shared.mjs",
     "changeset": "changeset",
     "changeset:version": "changeset version && node scripts/sync-version.mjs",
     "release:tag": "git tag \"v$(cat VERSION)\" && git push origin \"v$(cat VERSION)\""

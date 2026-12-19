@@ -35,11 +35,19 @@ yarn-error.log*
 !.env.example
 !.env.*.example
 
-# supabase local state and dumps
+# backend local state, dumps, and service-account credentials
 /supabase/.temp/
 /supabase/.branches/
 supabase/signing_keys.json
 *.dump
+/.firebase/
+firebase-debug.log*
+firestore-debug.log*
+ui-debug.log*
+*firebase-adminsdk*.json
+serviceAccountKey.json
+service-account*.json
+/.convex/
 
 # playwright
 /playwright-report/

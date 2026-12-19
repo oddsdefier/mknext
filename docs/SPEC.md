@@ -13,8 +13,8 @@ It uses Bash and pnpm.
 | Command | Result |
 | --- | --- |
 | `mknext PROJECT` | Creates a Next.js app. This is the main form. |
-| `create` | Creates a Next.js app. Pass `--supabase` for the Supabase addon. |
-| `add supabase` | Adds `@supabase/ssr`, `@supabase/supabase-js`, `zod`, `proxy.ts`, RLS prelude, and DB CI workflow. |
+| `create` | Creates a Next.js app. Pass `--backend <name>` (or `--supabase`) and optional `--agent <claude|codex|agy>`. |
+| `add <backend>` | Installs a source-backed setup skill (`supabase`, `firebase`, `convex`, `neon-drizzle`) and optionally launches an agent. |
 | `--migrate` / `migrate` | Replaces existing ESLint and Prettier tooling. |
 | `ci` | Runs local app checks. |
 | `doctor` | Checks setup. `--update` updates direct dependencies. |
@@ -49,7 +49,9 @@ Both modes call the same step functions.
 | `--preset CODE` | Sets the shadcn preset code. |
 | `--region REGION` | Sets the Vercel region. |
 | `--yes` | Accepts default answers. |
-| `--supabase` | Includes the Supabase SSR, Zod, and DB CI addon during `create`. |
+| `--backend NAME` | Installs a backend setup skill (`none`, `supabase`, `firebase`, `convex`, `neon-drizzle`). |
+| `--agent NAME` | Launches `claude`, `codex`, or `agy` to run the backend setup skill (default `none`). |
+| `--supabase` | Alias for `--backend supabase`. |
 | `--dry-run` | Prints create steps without file changes. |
 | `--update` | Updates direct dependencies. `doctor` only. |
 | `--quiet` | Hides normal messages. |
@@ -64,7 +66,7 @@ The longer `mknext create --name PROJECT [options]` form also works.
 User config is at `~/.config/mknext/config`.
 Project config is in `.mknext`.
 
-The supported keys are `ci`, `mode`, `preset`, `region`, and optional `addons`.
+The supported keys are `ci`, `mode`, `preset`, `region`, and optional `backend` and `agent`.
 
 The config order is:
 
@@ -80,12 +82,12 @@ The defaults are `ci=local`, `mode=autonomous`, `preset=b67ek3WsVs`, and `region
 `create` runs these 20 steps in order:
 
 1. Resolve the app name and target path.
-2. Check pnpm. Install the pinned pnpm version when corepack is available.
+2. Check pnpm on `PATH` or activate it with corepack, and record `pnpm@<installed>` in `packageManager`.
 3. Create the target parent folder.
-4. Run the resolved exact shadcn CLI with `--preset CODE --template next` under strict release-age and trust policies.
+4. Run `pnpm dlx shadcn@latest init --preset CODE --template next` under strict release-age and trust policies.
 5. Write `.mknext` and run the base install.
 6. Keep the minimum release age active and strict (`minimumReleaseAgeStrict: true`).
-7. Install resolved exact packages with `--save-exact`, write package scripts, and refresh `pnpm-lock.yaml` with `pnpm install --lockfile-only --ignore-scripts` when present.
+7. Write package scripts, strip `^` and `~` prefixes from template dependencies, and install managed packages with `pnpm add --save-exact`.
 8. Add Oxlint and anti-slop rules.
 9. Add Oxfmt.
 10. Add Vitest and a sample test.
@@ -104,11 +106,11 @@ The generated app uses Next.js App Router.
 It enables React Compiler.
 It uses Tailwind CSS and shadcn/ui. The default preset uses Base UI and Hugeicons.
 
-After scaffolding, the pinned shadcn CLI runs `eject --yes`.
+After creating the base project, `mknext` runs `pnpm dlx shadcn@latest eject --yes` under the same release-age and trust policies.
 This inlines shadcn styles and removes its CLI dependency.
 This removes the vulnerable `braces` dependency chain from generated apps.
 Future shadcn stylesheet updates need a manual refresh.
-Existing apps can run the pinned CLI's `eject --yes` command.
+Existing apps can run `pnpm dlx shadcn@latest eject --yes`.
 `sync` preserves application styles and does not perform this migration.
 
 The generated app does not use ESLint.
@@ -118,10 +120,10 @@ The generated app does not use Prettier.
 
 Oxlint is the only general linter.
 `pnpm lint` uses `oxlint-tsgolint` for type checks.
-`oxlint.config.ts` extends Ultracite `8.3.2` (`core`, `react`, `next`, `vitest`) before `@cloudflare/oxlint-config` so Cloudflare and mknext options, severities, environment, and overrides stay intact.
+`oxlint.config.ts` extends Ultracite (`core`, `react`, `next`, `vitest`) before `@cloudflare/oxlint-config` so Cloudflare and mknext options, severities, environment, and overrides stay intact.
 Ultracite adds `pnpm check` (`ultracite check`), `pnpm fix` (`ultracite fix`), and `pnpm lint:doctor` (`ultracite doctor`).
 `@cloudflare/oxlint-config` supplies `quality/*` through `@nkzw/oxlint-config`.
-`@interfere/landmines` (`0.4.0`) adds 20 base rules and one audit rule (`landmines/no-inline-hex-encoding`). The local plugin adds eleven.
+`@interfere/landmines` adds 20 base rules and one audit rule (`landmines/no-inline-hex-encoding`). The local plugin adds eleven.
 `pnpm lint:audit` loads `oxlint.audit.config.ts`.
 `pnpm lint:audit:app` limits that audit to application code.
 
@@ -241,7 +243,7 @@ It preserves custom code in `lib/utils.ts` and `src/lib/utils.ts`.
   The guard stays inactive until approval. `mknext audit` cannot check approval.
   Codex runs `PreToolUse` for shell commands only.
   The guard blocks commands, not file reads.
-- `mknext create`, `mknext sync`, `mknext migrate`, and `mknext audit --setup-safe-install` install `scripts/lint-hook.mjs` and wire write-level hooks for Claude (`.claude/settings.json`, `Write|Edit`), Codex (`.codex/hooks.json`, `apply_patch`), Antigravity (`.agents/hooks.json`, file-write tools), and Pi (`.pi/extensions/mknext-lint.js`, `tool_result` on `write` and `edit`). `mknext audit` checks that these hooks are present. Production environment guards stay in `.claude/settings.local.json` and `.codex/hooks/`.
+- `mknext create`, `mknext sync`, `mknext migrate`, and `mknext audit --setup-safe-install` wire write-level lint hooks across agents: Claude (`.claude/settings.json`, `Write|Edit`) and Codex (`.codex/hooks.json`, `apply_patch`) run Ultracite's built-in `pnpm exec ultracite fix --hook` (`npm exec --yes=false -- ultracite fix --hook` on npm migrations), while Antigravity (`.agents/hooks.json`, file-write tools) and Pi (`.pi/extensions/mknext-lint.js`, `tool_result` on `write` and `edit`) use `scripts/lint-hook.mjs` because Ultracite does not natively support those hooks. `mknext audit` checks that these hooks are present. Production environment guards stay in `.claude/settings.local.json` and `.codex/hooks/`.
 
 It exits with code `0` when all security gates pass.
 It exits with code `1` when an issue is detected.
@@ -275,15 +277,13 @@ It does not change the minimum-release config.
 It exits with code `0` when all checks pass.
 It exits with code `1` when a check fails.
 
-## Package pins
+## Dependency policy
 
-`versions.env` is the source for exact minimum-safe floor versions and offline fallbacks.
-During `create`, `sync`, `add`, and `migrate`, `lib/resolve-safe-versions.mjs` resolves the newest exact `X.Y.Z` version within each managed package's compatible range (`^`, `~`, or lockstep pairs for `react`/`react-dom`, `tailwindcss`/`@tailwindcss/postcss`, `oxlint`/`@oxlint/plugins`, and `vitest`/`@vitest/coverage-v8`), validates cross-package `peerDependencies`, ensures versions are not deprecated, stays at or below `dist-tags.latest`, meets `minimumReleaseAge` (or `minimumReleaseAgeExclude`), and avoids a trust downgrade under `trustPolicy: no-downgrade` (`_npmUser.trustedPublisher` > `dist.attestations` > none within `trustPolicyIgnoreAfter`).
-Resolution skips `--dry-run`, `MKNEXT_PINNED=1`, and `npm_config_offline=true`, and never auto-resolves `PNPM_VERSION`, `NODE_MIN_VERSION`, `SOCKET_CLI_VERSION`, or `MKNEXT_SOURCE_REPOSITORY`.
-`sync` and `migrate` keep an existing exact version in `package.json` (including intentional upgrades above the safe range ceiling) so updates never downgrade.
-Network or policy failures warn and fall back to the exact `versions.env` floor.
-`create` resolves `SHADCN_VERSION` once so `shadcn init` and `shadcn eject` run the same exact version, and updates `knip.json` `$schema` to match `KNIP_VERSION` (as do `sync` and `doctor --update`).
-Managed npm packages do not use `@latest`.
+`mknext` does not maintain a hardcoded package version table.
+During `create`, `sync`, and `migrate`, `pnpm add --save-exact` resolves mature, trusted exact `X.Y.Z` versions under `pnpm-workspace.yaml` and writes them to `package.json`.
+`create` writes `pnpm@<version>` from the installed `pnpm` to `packageManager`. `migrate` writes it when `packageManager` is absent.
+`sync` and `migrate` keep existing dependency versions in `package.json` and only install missing required packages.
+`create`, `sync`, and `doctor --update` update `knip.json` `$schema` to match the installed `knip` version in `package.json`.
 Generated `package.json` dependency versions are exact.
 
 `mknext` does not write or change `.npmrc`.

@@ -304,17 +304,25 @@ import 'server-only';
 import { cookies } from 'next/headers';
 import { readFile } from 'node:fs/promises';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { initializeApp as initAdmin } from 'firebase-admin/app';
+import { neon } from '@neondatabase/serverless';
+import { fetchQuery } from 'convex/nextjs';
 import type { User } from '@/lib/supabase/server';
 
 export function BadClient({ user }: { user: User }) {
   const key = process.env.SUPABASE_SECRET_KEY;
+  const fbKey = process.env.FIREBASE_PRIVATE_KEY;
+  const convexKey = process.env.CONVEX_DEPLOY_KEY;
   const pub = process.env.NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY;
   const hardcoded = 'sb_secret_1234567890abcdefghijklmnop';
   const admin = createAdminClient();
   void admin.auth.admin.listUsers();
   void cookies;
   void readFile;
-  return <div>{user.id}{key}{pub}{hardcoded}</div>;
+  void initAdmin;
+  void neon;
+  void fetchQuery;
+  return <div>{user.id}{key}{fbKey}{convexKey}{pub}{hardcoded}</div>;
 }
 TSX
 
@@ -349,7 +357,10 @@ cat >"$test_dir/client-safe.tsx" <<'TSX'
 
 import type { cookies } from 'next/headers';
 
-declare const env: { NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: string };
+declare const env: {
+  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: string;
+  NEXT_PUBLIC_FIREBASE_API_KEY: string;
+};
 declare const supabase: {
   auth: { getSession: () => Promise<{ data: string; error: null }> };
 };
@@ -361,6 +372,7 @@ export async function readClientSession() {
 
 export type CookieRef = typeof cookies;
 export const publishableKey = env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+export const firebaseApiKey = env.NEXT_PUBLIC_FIREBASE_API_KEY;
 TSX
 
 set +o errexit

@@ -29,21 +29,21 @@ It backs up changed files and keeps application source files.
 mknext/
   package.json
   VERSION
-  versions.env
   .changeset/
   install.sh
   bin/mknext
   lib/
+    backends.sh
     class-utilities.mjs
     claude-guard.sh
     codex-guard.sh
     config.sh
     log.sh
+    merge-agent-lint-hooks.mjs
     merge-claude-settings.mjs
     merge-codex-hooks.mjs
     migrate-package.mjs
     oxlint.mjs
-    resolve-safe-versions.mjs
     update-package.mjs
     commands/
       audit.sh
@@ -68,8 +68,7 @@ Both create forms use the same parser and step functions.
 
 `lib/commands` owns command behavior.
 `templates` contains files copied into a generated app.
-`versions.env` holds exact minimum-safe package versions and offline fallbacks.
-`lib/resolve-safe-versions.mjs` resolves the newest compatible aged and trusted exact `X.Y.Z` version from the npm registry during `create`, `sync`, and `migrate`, unless `MKNEXT_PINNED=1`, `npm_config_offline=true`, or `--dry-run` is set.
+`pnpm` resolves exact package versions at install time with `--save-exact` under `templates/pnpm-workspace.yaml`, which enforces `minimumReleaseAge: 4320` and `trustPolicy: no-downgrade`.
 
 The root `package.json` makes mknext a private Changesets package.
 The root `.changeset` folder contains its Changesets config.
@@ -106,11 +105,9 @@ The command runs one shared list of 20 steps.
 A dry run prints the same list.
 A dry run does not call the step actions.
 
-Before step 4 (when not in `--dry-run`), `create` resolves all managed package versions (including `shadcn` once, so `init` and `eject` run the same exact version) against `templates/pnpm-workspace.yaml`.
-The scaffold step passes the active, strict pnpm release-age and trust-policy (`no-downgrade`, `trustPolicyIgnoreAfter: 43200`) settings to both `shadcn init` and `shadcn eject`.
-It then removes the generated ESLint and Prettier packages and files.
-The base install runs again after mknext writes the pinned package manager and pnpm settings.
-Tool installs pass `--save-exact`, and when `pnpm-lock.yaml` exists, `create` refreshes the lockfile with `pnpm install --lockfile-only --ignore-scripts` after stripping any `^`/`~` prefixes on scaffolded dependencies.
+Step 4 passes the strict pnpm release-age and `no-downgrade` trust settings with `trustPolicyIgnoreAfter: 43200` to `shadcn init` and `shadcn eject`.
+It detects the active `pnpm` version, writes `packageManager`, and deletes generated ESLint and Prettier packages and files.
+Step 7 writes scripts, strips `^` and `~` prefixes from template dependencies, and removes floating ranges for managed packages. It then runs `pnpm add --save-exact` so `pnpm` resolves exact mature versions and updates `pnpm-lock.yaml` in one pass.
 
 Later steps copy Oxlint, anti-slop, Oxfmt, Vitest, React Doctor, Knip, Gitleaks, and GitHub Actions files.
 The default shadcn preset is `b67ek3WsVs`. It uses Base UI and Hugeicons.
@@ -173,7 +170,7 @@ Application-owned files include Next.js and TypeScript configuration.
 They also include `.gitignore` and `pnpm-workspace.yaml`.
 Sync preserves custom helpers in `lib/utils.ts` and `src/lib/utils.ts`.
 It converts standard class helpers to `cnfast`.
-It resolves newest safe exact versions within each package's compatible range (never downgrading an exact in-range version already in `package.json`, and keeping `knip.json` `$schema` in sync with `knip`), skips resolution on `--dry-run`, installs those packages, and preserves unrelated dependency ranges.
+It installs missing required packages with `pnpm add --save-exact`, updates `knip.json` `$schema` to match `knip`, skips installs on `--dry-run`, and keeps existing dependency versions intact.
 It backs up managed files before package installation.
 It restores those files after a failed update.
 

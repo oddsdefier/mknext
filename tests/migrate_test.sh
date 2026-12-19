@@ -5,7 +5,6 @@ set -o nounset
 set -o pipefail
 
 root_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-export MKNEXT_PINNED=1
 test_dir=$(mktemp -d)
 trap 'rm -rf "$test_dir"' EXIT
 mkdir -p "$test_dir/app/src"
@@ -34,8 +33,10 @@ cat >"$test_dir/bin/pnpm" <<'SH'
 set -o errexit
 set -o nounset
 set -o pipefail
-if [[ "${1:-}" == 'install' ]]; then
+if [[ "${1:-}" == 'add' || "${1:-}" == 'install' ]]; then
+  "$MKNEXT_FAKE_PNPM" "$@"
   node -p "const d=require('./package.json').devDependencies??{}; ['eslint','oxlint','ultracite','oxfmt'].filter((k)=>Object.hasOwn(d,k)).join(',')" >>"$MKNEXT_INSTALL_LOG"
+  exit 0
 fi
 exec "$MKNEXT_FAKE_PNPM" "$@"
 SH
@@ -50,13 +51,12 @@ chmod +x "$test_dir/bin/pnpm"
 )
 printf 'eslint,oxfmt\noxlint,ultracite,oxfmt\n' >"$test_dir/installs.expected"
 cmp -s "$test_dir/installs.expected" "$test_dir/installs.log"
-node --input-type=module - "$test_dir/app" "$root_dir" <<'NODE'
+node --input-type=module - "$test_dir/app" <<'NODE'
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
-const [app, root] = process.argv.slice(2);
+const [app] = process.argv.slice(2);
 const data = JSON.parse(await readFile(path.join(app, 'package.json'), 'utf8'));
-const pins = Object.fromEntries((await readFile(path.join(root, 'versions.env'), 'utf8')).split('\n').map(line => line.split('=')));
 assert.equal(data.dependencies.next, '16.4.1');
 assert.equal(data.dependencies.react, '19.3.1');
 assert.equal(data.scripts.dev, 'next dev');
@@ -69,13 +69,17 @@ assert.equal(data.scripts.check, 'oxlint . && node verify.js');
 assert.equal(data.scripts.fix, 'ultracite fix');
 assert.equal(data.scripts['lint:doctor'], 'ultracite doctor');
 assert.deepEqual(data['lint-staged']['*.ts'], ['oxlint --fix', 'oxfmt --write']);
-assert.equal(data.devDependencies.oxlint, pins.OXlint_VERSION);
-assert.equal(data.devDependencies['oxlint-tsgolint'], pins.OXlint_TSGOLINT_VERSION);
-assert.equal(data.devDependencies['@cloudflare/oxlint-config'], pins.CLOUDFLARE_OXLINT_CONFIG_VERSION);
-assert.equal(data.devDependencies['@interfere/landmines'], pins.LANDMINES_VERSION);
-assert.equal(data.devDependencies['@oxlint/plugins'], pins.OXlint_PLUGINS_VERSION);
-assert.equal(data.devDependencies.ultracite, pins.ULTRACITE_VERSION);
-assert.equal(data.devDependencies.oxfmt, pins.OXFMT_VERSION);
+for (const dep of [
+  'oxlint',
+  'oxlint-tsgolint',
+  '@cloudflare/oxlint-config',
+  '@interfere/landmines',
+  '@oxlint/plugins',
+  'ultracite',
+  'oxfmt',
+]) {
+  assert.match(data.devDependencies[dep] ?? '', /^\d+\.\d+\.\d+$/, `expected exact version for ${dep}`);
+}
 for (const group of ['dependencies', 'devDependencies']) {
   for (const name of Object.keys(data[group] ?? {})) {
     assert.ok(!name.includes('eslint') && !name.includes('prettier'), name);
@@ -98,6 +102,9 @@ NODE
 [[ -f "$test_dir/app/.codex/hooks.json" ]]
 [[ -f "$test_dir/app/.agents/hooks.json" ]]
 [[ -f "$test_dir/app/.pi/extensions/mknext-lint.js" ]]
+rg -q 'pnpm exec ultracite fix --hook' "$test_dir/app/.claude/settings.json"
+rg -q 'pnpm exec ultracite fix --hook' "$test_dir/app/.codex/hooks.json"
+rg -q 'node \.\./scripts/lint-hook\.mjs --agent antigravity' "$test_dir/app/.agents/hooks.json"
 [[ ! -e "$test_dir/app/eslint.config.mjs" ]]
 [[ ! -e "$test_dir/app/.prettierrc.json" ]]
 rg -q '^/\.mknext-migrate-backups/$' "$test_dir/app/.gitignore"

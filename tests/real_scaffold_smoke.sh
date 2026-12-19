@@ -12,6 +12,26 @@ MKNEXT_ENABLE_CLAUDE_GUARD=0 \
   "$root_dir/bin/mknext" create --name "$test_dir/real-app" --yes --quiet
 
 cd "$test_dir/real-app"
+[[ "$(git config --local --get core.hooksPath)" == '.husky/_' ]] || {
+  printf 'FAIL: create did not initialize husky core.hooksPath\n' >&2
+  exit 1
+}
+node --input-type=module <<'NODE'
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+const data = JSON.parse(await readFile('package.json', 'utf8'));
+assert.equal(data.name, 'real-app');
+for (const forbidden of ['cn', 'clsx', 'tailwind-merge', 'shadcn']) {
+  assert.equal(data.dependencies?.[forbidden], undefined, `unexpected dependency ${forbidden}`);
+  assert.equal(data.devDependencies?.[forbidden], undefined, `unexpected devDependency ${forbidden}`);
+}
+for (const group of [data.dependencies, data.devDependencies]) {
+  for (const [name, version] of Object.entries(group ?? {})) {
+    assert.match(version, /^\d+\.\d+\.\d+$/, `expected exact semver for ${name}, got ${version}`);
+  }
+}
+NODE
+pnpm peers check
 pnpm install --frozen-lockfile
 cp app/page.tsx "$test_dir/page.before.tsx"
 node --input-type=module <<'NODE'
@@ -39,8 +59,6 @@ import { cn } from './lib/utils.ts';
 const data = JSON.parse(await readFile('package.json', 'utf8'));
 const cnfastMatch = /^(\d+)\.(\d+)\.(\d+)$/.exec(data.dependencies.cnfast ?? '');
 assert.ok(cnfastMatch, `cnfast must be exact semver: ${data.dependencies.cnfast}`);
-const [, cnMajor, cnMinor, cnPatch] = cnfastMatch.map(Number);
-assert.ok(cnMajor === 0 && cnMinor === 2 && cnPatch >= 0, `unexpected cnfast: ${data.dependencies.cnfast}`);
 assert.ok(!data.dependencies.clsx);
 assert.ok(!data.dependencies['tailwind-merge']);
 assert.equal(cn('p-2', false && 'hidden', ['p-4']), 'p-4');

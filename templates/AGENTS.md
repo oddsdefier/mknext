@@ -37,7 +37,7 @@
 ## Validation
 
 - Run `pnpm check`, `pnpm fix`, and `pnpm lint:doctor` via Ultracite.
-- Write hooks run `scripts/lint-hook.mjs` (`oxlint --fix`, `oxfmt`) on edits.
+- Write hooks run `pnpm exec ultracite fix --hook` for Claude and Codex, and `scripts/lint-hook.mjs` for Antigravity and Pi.
 - Fix reported lint errors directly; never silence rules without reason.
 - Narrowing assertions need `// SAFETY: <invariant>` plus an `oxlint-disable-next-line typescript/no-unsafe-type-assertion -- <reason>`.
 - Run `pnpm run lint:audit` for expanded checks.

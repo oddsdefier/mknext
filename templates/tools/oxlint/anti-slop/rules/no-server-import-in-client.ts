@@ -2,9 +2,16 @@ import { defineRule } from '@oxlint/plugins';
 
 import type { ESTree } from '@oxlint/plugins';
 
-const SERVER_SPECIFIER_EXACT = new Set(['server-only', 'next/headers']);
+const SERVER_SPECIFIER_EXACT = new Set([
+  'server-only',
+  'next/headers',
+  'firebase-admin',
+  '@neondatabase/serverless',
+  'drizzle-orm',
+  'convex/nextjs',
+]);
 const SERVER_SPECIFIER_PATTERN =
-  /^(?:node:|.*(?:^|\/)(?:supabase\/(?:server|admin)|env\.server|[^/]*service-role)(?:\.[cm]?[jt]sx?)?$)/i;
+  /^(?:node:|firebase-admin\/|drizzle-orm\/|.*(?:^|\/)(?:(?:supabase|firebase)\/(?:server|admin)|db\/(?:index|client|server)|env\.server|[^/]*service-role)(?:\.[cm]?[jt]sx?)?$)/i;
 
 function hasDirective(program: ESTree.Program, directive: string): boolean {
   for (const statement of program.body) {

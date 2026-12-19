@@ -1,11 +1,11 @@
 flowchart TD
   User[Developer] --> CLI[mknext CLI]
-  Config[Config and versions.env] --> CLI
+  Config[Config] --> CLI
   CLI --> Create[create]
   CLI --> Migrate[--migrate]
   CLI --> Maintain[doctor / sync / audit / ci]
   Create --> Base[shadcn Next.js base]
-  Base --> Package[Pin packages and scripts]
+  Base --> Package[Exact packages and scripts]
   Package --> Templates
   subgraph Templates[templates/]
     AppFiles[app/, lib/, next.config.ts]
