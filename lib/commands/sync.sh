@@ -145,6 +145,10 @@ sync_apply() {
     log_error '.mknext project marker is missing'
     return 1
   }
+  [[ -f package.json ]] || {
+    log_error 'package.json is missing'
+    return 1
+  }
 
   load_config
 
