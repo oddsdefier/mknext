@@ -8,15 +8,15 @@ run_uninstall() {
   bin_file="$prefix/bin/mknext"
   share_dir="$prefix/share/mknext"
 
-  if [[ ! -e "$bin_file" && ! -d "$share_dir" ]]; then
+  if [[ ! -e "$bin_file" && ! -L "$bin_file" && ! -d "$share_dir" && ! -L "$share_dir" ]]; then
     log_error "mknext is not installed in $prefix"
     return 1
   fi
 
   if ((MKNEXT_UNINSTALL_YES == 0)); then
     log_info 'This removes:'
-    [[ -e "$bin_file" ]] && log_info "  $bin_file"
-    [[ -d "$share_dir" ]] && log_info "  $share_dir"
+    [[ -e "$bin_file" || -L "$bin_file" ]] && log_info "  $bin_file"
+    [[ -d "$share_dir" || -L "$share_dir" ]] && log_info "  $share_dir"
     if ! ui_confirm 'Remove mknext?' 'N'; then
       log_info 'Cancelled.'
       return 0

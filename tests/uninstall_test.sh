@@ -26,4 +26,13 @@ if MKNEXT_INSTALL_PREFIX="$prefix" "$root_dir/bin/mknext" uninstall --yes 2>/dev
   exit 1
 fi
 
+mkdir -p "$prefix/bin" "$prefix/share"
+ln -s "$test_dir/missing-bin" "$prefix/bin/mknext"
+ln -s "$test_dir/missing-share" "$prefix/share/mknext"
+MKNEXT_INSTALL_PREFIX="$prefix" "$root_dir/bin/mknext" uninstall --yes >/dev/null
+if [[ -L "$prefix/bin/mknext" || -L "$prefix/share/mknext" ]]; then
+  printf 'FAIL: uninstall left dangling symlinks behind\n' >&2
+  exit 1
+fi
+
 printf 'PASS: uninstall removes the CLI and rejects a missing install\n'
