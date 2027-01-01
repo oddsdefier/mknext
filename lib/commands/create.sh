@@ -6,6 +6,7 @@ MKNEXT_CREATE_YES=0
 MKNEXT_CREATE_NAME=''
 MKNEXT_CREATE_TARGET=''
 MKNEXT_CREATE_FINAL_TARGET=''
+MKNEXT_CREATE_INSTALL_PLAN=''
 MKNEXT_SET_PRESET=0
 MKNEXT_SET_REGION=0
 MKNEXT_SET_BACKEND=0
@@ -158,18 +159,19 @@ create_minimum_release_config() {
 
 create_install_pinned_tools() {
   log_info '  → Installing packages with --save-exact (React, Next.js, Oxlint, Oxfmt, Vitest, Knip)...'
-  local install_plan plan_key plan_val plan_prod='' plan_dev=''
+  local plan_key plan_val plan_prod='' plan_dev=''
   local -a prod_pkgs=() dev_pkgs=()
-  install_plan=$(mktemp)
+  MKNEXT_CREATE_INSTALL_PLAN=$(mktemp)
   MKNEXT_APP_NAME=$(basename "$MKNEXT_CREATE_FINAL_TARGET") \
-    node "$ROOT_DIR/lib/update-package.mjs" "$MKNEXT_CREATE_TARGET" --install-plan "$install_plan"
+    node "$ROOT_DIR/lib/update-package.mjs" "$MKNEXT_CREATE_TARGET" --install-plan "$MKNEXT_CREATE_INSTALL_PLAN"
   while IFS='=' read -r plan_key plan_val; do
     case "$plan_key" in
       prod) plan_prod=$plan_val ;;
       dev) plan_dev=$plan_val ;;
     esac
-  done <"$install_plan"
-  rm -f "$install_plan"
+  done <"$MKNEXT_CREATE_INSTALL_PLAN"
+  rm -f "$MKNEXT_CREATE_INSTALL_PLAN"
+  MKNEXT_CREATE_INSTALL_PLAN=''
   read -r -a prod_pkgs <<<"$plan_prod"
   read -r -a dev_pkgs <<<"$plan_dev"
   mknext_pnpm_add "$MKNEXT_CREATE_TARGET" --save-dev --save-exact "${dev_pkgs[@]}"
@@ -398,6 +400,9 @@ run_create_step() {
 }
 
 create_cleanup_stage() {
+  if [[ -n "${MKNEXT_CREATE_INSTALL_PLAN:-}" && -f "$MKNEXT_CREATE_INSTALL_PLAN" ]]; then
+    rm -f "$MKNEXT_CREATE_INSTALL_PLAN"
+  fi
   if [[ -n "${MKNEXT_CREATE_TARGET:-}" &&
     "$MKNEXT_CREATE_TARGET" != "${MKNEXT_CREATE_FINAL_TARGET:-}" &&
     -d "$MKNEXT_CREATE_TARGET" ]]; then
@@ -420,7 +425,7 @@ run_create() {
           /*) target_check=${project_name%/} ;;
           *) target_check="$PWD/${project_name%/}" ;;
         esac
-        if [[ -e "$target_check" ]]; then
+        if [[ -e "$target_check" || -L "$target_check" ]]; then
           log_warn "Target already exists: $target_check. Please choose another name."
         else
           break
