@@ -16,7 +16,12 @@ jobs:
         with:
           script: |
             const body = context.payload.pull_request.body ?? '';
-            const aiAttributionRegex = /((co-authored-by|signed-off-by):.*(claude|anthropic|chatgpt|codex|cursor|gemini)|(generated|written|created)\s+(by|with)\s+.*(claude|anthropic|chatgpt|codex|cursor|gemini)|claude(-|\s+)(code|session)|https?:\/\/claude\.ai\/code)/i;
+            const aiVendors =
+              'ai agent|aider|anthropic|chatgpt|claude|cline|codex|copilot|cursor|gemini|github copilot|grok|openai|perplexity|replit agent|tabnine|windsurf';
+            const aiAttributionRegex = new RegExp(
+              `((co-authored-by|signed-off-by):.*(${aiVendors})|(generated|written|created)\\s+(by|with)\\s+.*(${aiVendors})|(${aiVendors})(-|\\s+)(code|session)|https?:\\/\\/claude\\.ai\\/code|noreply@anthropic\\.com)`,
+              'i',
+            );
             const cleanBody = body
               .split('\n')
               .filter((line) => !aiAttributionRegex.test(line))
