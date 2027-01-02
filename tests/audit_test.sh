@@ -330,6 +330,16 @@ JS
     printf 'FAIL: Claude hook accepted a relative protected path\n' >&2
     exit 1
   }
+  hook_output=$(printf '%s\n' '{"tool_input":{"file_path":"serviceAccountKey.json"}}' | .claude/hooks/block-production-env-read.sh)
+  grep -q '"permissionDecision": "deny"' <<<"$hook_output" || {
+    printf 'FAIL: Claude hook accepted serviceAccountKey.json\n' >&2
+    exit 1
+  }
+  hook_output=$(printf '%s\n' '{"tool_input":{"file_path":"my-app-firebase-adminsdk-123.json"}}' | .claude/hooks/block-production-env-read.sh)
+  grep -q '"permissionDecision": "deny"' <<<"$hook_output" || {
+    printf 'FAIL: Claude hook accepted firebase-adminsdk service account JSON\n' >&2
+    exit 1
+  }
   mkdir -p "$test_dir/failing-path"
   printf '#!/bin/sh\nexit 1\n' >"$test_dir/failing-path/realpath"
   chmod +x "$test_dir/failing-path/realpath"
