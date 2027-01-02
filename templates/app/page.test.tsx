@@ -15,10 +15,12 @@ function SampleButton({ label }: { label: string }) {
 describe('test harness', () => {
   it('renders React components with Testing Library and path aliases', async () => {
     expect.assertions(1);
+
     const user = userEvent.setup();
     render(<SampleButton label="Continue" />);
     const button = screen.getByRole('button', { name: 'Continue' });
     await user.click(button);
+
     expect(button).toBeInTheDocument();
   });
 });
