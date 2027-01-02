@@ -8,7 +8,7 @@ root_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 mknext_cli=${MKNEXT_TEST_CLI:-"$root_dir/bin/mknext"}
 test_dir=$(mktemp -d)
 trap 'rm -rf "$test_dir"' EXIT
-for package_manager in pnpm@12.3.1 "$(node -p 'require(process.argv[1]).packageManager' "$root_dir/package.json")" "npm@$(npm --version)"; do
+for package_manager in pnpm@12.10.0 "$(node -p 'require(process.argv[1]).packageManager' "$root_dir/package.json")" "npm@$(npm --version)"; do
   manager=${package_manager%%@*}
   app_dir="$test_dir/$package_manager"
   mkdir -p "$app_dir/src/lib"
@@ -76,4 +76,4 @@ NODE
   )
 done
 
-printf 'PASS: pnpm 12.3.1, current pnpm, and npm migrations preserve dependencies and policy\n'
+printf 'PASS: pnpm 12.10.0, current pnpm, and npm migrations preserve dependencies and policy\n'
