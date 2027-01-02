@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-run_update() {
+run_update() (
   command -v git >/dev/null 2>&1 || {
     log_error 'git is required to update mknext'
     return 1
@@ -10,7 +10,7 @@ run_update() {
 
   local temp_dir source_tag source_dir installed_version
   temp_dir=$(mktemp -d)
-  trap 'rm -rf "$temp_dir"' RETURN
+  trap 'rm -rf "$temp_dir"' EXIT
 
   source_tag=${MKNEXT_UPDATE_RELEASE_TAG:-}
   if [[ -z "$source_tag" ]]; then
@@ -44,4 +44,4 @@ run_update() {
   fi
 
   log_success "mknext is updated to $source_tag"
-}
+)

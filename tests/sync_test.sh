@@ -16,6 +16,16 @@ if "$root_dir/bin/mknext" sync --quiet 2>/dev/null; then
   exit 1
 fi
 
+mkdir -p "$test_dir/missing-pkg"
+printf 'mode=autonomous\n' >"$test_dir/missing-pkg/.mknext"
+if (
+  cd "$test_dir/missing-pkg"
+  "$root_dir/bin/mknext" sync --dry-run --quiet 2>/dev/null
+); then
+  printf 'FAIL: sync should fail without package.json\n' >&2
+  exit 1
+fi
+
 # Create a sample project
 PATH="$root_dir/tests/fakes:$PATH" \
   "$root_dir/bin/mknext" create --name "$test_dir/app" --yes --quiet

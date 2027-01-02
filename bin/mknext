@@ -69,7 +69,7 @@ ${C_BOLD}COMMANDS${C_RESET}
   ${C_BOLD}ci${C_RESET}           Run CI checks in parallel (lint, format, types, audit)
   ${C_BOLD}doctor${C_RESET}       Verify setup and update direct dependencies
   ${C_BOLD}audit${C_RESET}        Check secrets, dependencies, environment files, and package settings
-  ${C_BOLD}sync${C_RESET}         Synchronize project configs, workflows, and tool pins
+  ${C_BOLD}sync${C_RESET}         Synchronize project configs, workflows, hooks, and required packages
   ${C_BOLD}update${C_RESET}       Update the mknext CLI to the latest version
   ${C_BOLD}uninstall${C_RESET}    Remove the mknext CLI from the install prefix
 
@@ -83,7 +83,7 @@ ${C_BOLD}OPTIONS${C_RESET}
   ${C_GREEN}--agent${C_RESET} NAME     Launch claude, codex, or agy to run the backend setup skill (default: none)
   ${C_GREEN}--supabase${C_RESET}       Alias for --backend supabase
   ${C_GREEN}--migrate${C_RESET}        Migrate lint and format tools in the current project
-  ${C_GREEN}--dry-run${C_RESET}        Print create steps without file changes
+  ${C_GREEN}--dry-run${C_RESET}        Preview create, add, sync, or migrate without file changes
   ${C_GREEN}--force${C_RESET}          Reserved (does not replace targets in v1)
   ${C_GREEN}--no-color${C_RESET}       Turn off color output
   ${C_GREEN}--quiet${C_RESET}          Show only needed output

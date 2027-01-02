@@ -50,10 +50,16 @@ grep -q 'already the newest release' <<<"$update_output" || {
 untagged_repository="$test_dir/untagged.git"
 git clone --quiet --bare "$release_work" "$untagged_repository"
 git -C "$untagged_repository" tag -d v9.9.9 >/dev/null
-if MKNEXT_SOURCE_REPOSITORY="$untagged_repository" \
+update_tmp="$test_dir/update-tmp"
+mkdir -p "$update_tmp"
+if TMPDIR="$update_tmp" MKNEXT_SOURCE_REPOSITORY="$untagged_repository" \
   MKNEXT_INSTALL_PREFIX="$install_prefix" \
   "$install_prefix/bin/mknext" update >/dev/null 2>&1; then
   printf 'FAIL: update accepted a repository with no release tag\n' >&2
+  exit 1
+fi
+if [[ -n $(find "$update_tmp" -mindepth 1 -print -quit) ]]; then
+  printf 'FAIL: update left temporary directory behind after failure\n' >&2
   exit 1
 fi
 
