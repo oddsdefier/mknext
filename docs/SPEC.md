@@ -18,8 +18,10 @@ It uses Bash and pnpm.
 | `--migrate` / `migrate` | Replaces existing ESLint and Prettier tooling. |
 | `ci` | Runs local app checks. |
 | `doctor` | Checks setup. `--update` updates direct dependencies. |
-| `sync` | Synchronizes mknext-owned configuration, workflows, and pins. |
-| `update` | Downloads and installs the pinned mknext release. |
+| `audit` | Checks secrets, dependencies, environment hygiene, workflows, workspace policy, and hooks. |
+| `sync` | Synchronizes mknext-owned configuration, workflows, hooks, and required packages. |
+| `update` | Clones and installs the newest `vX.Y.Z` mknext release tag. |
+| `uninstall` | Removes the mknext CLI from the active install prefix. |
 
 ## Exit codes
 
@@ -52,8 +54,10 @@ Both modes call the same step functions.
 | `--backend NAME` | Installs a backend setup skill (`none`, `supabase`, `firebase`, `convex`, `neon-drizzle`). |
 | `--agent NAME` | Launches `claude`, `codex`, or `agy` to run the backend setup skill (default `none`). |
 | `--supabase` | Alias for `--backend supabase`. |
-| `--dry-run` | Prints create steps without file changes. |
+| `--migrate` | Migrates ESLint and Prettier tooling in the current project. |
+| `--dry-run` | Previews `create`, `add`, `sync`, or `migrate` without file changes. |
 | `--update` | Updates direct dependencies. `doctor` only. |
+| `--setup-safe-install` | Installs Socket.dev safe-install shell wrappers and guards. `audit` only. |
 | `--quiet` | Hides normal messages. |
 | `--no-color` | Turns off colored output. |
 | `--force` | Reserved for later use. It does not replace a target in v1. |
@@ -176,7 +180,7 @@ It does not require an `.mknext` marker.
 `mknext migrate` provides the same behavior.
 `--dry-run` previews migration without changes or installation.
 
-Migration installs pinned Oxlint, oxlint-tsgolint, Ultracite, Cloudflare, Landmines, and Oxfmt.
+Migration installs exact `--save-exact` versions of Oxlint, oxlint-tsgolint, Ultracite, Cloudflare, Landmines, and Oxfmt.
 New Oxlint configurations include local rules and expanded audits.
 It preserves npm/pnpm selection and existing package-manager lockfiles.
 It removes ESLint/Prettier packages and root configuration files.
@@ -201,7 +205,7 @@ It does not initialize shadcn or replace application configuration.
 
 ## Sync
 
-`mknext sync` updates an existing mknext project to match its installed version. It updates configuration, tool settings, Git hooks, security settings, workflows, agent guidance (`docs/mknext.md` and `.agents/skills/mknext/SKILL.md`), and package script pins.
+`mknext sync` updates an existing mknext project to match its installed version. It updates configuration, tool settings, Git hooks, security settings, workflows, agent guidance (`docs/mknext.md` and `.agents/skills/mknext/SKILL.md`), and managed package scripts.
 It rewrites the `.mknext` marker from the resolved config values.
 It keeps replaced files in `.mknext-sync-backups/`.
 It supports `--dry-run` to preview changes without file modifications.
@@ -209,7 +213,7 @@ It preserves application source and custom package scripts.
 It preserves unrelated dependency ranges and custom staged-file commands.
 It converts standard class helpers to `cnfast`.
 It keeps custom helpers and dependencies with other source references.
-It installs pinned packages and updates the pnpm lockfile.
+It installs missing required packages with `--save-exact` and updates the pnpm lockfile.
 It formats only managed configuration files.
 It restores managed files after an update failure.
 An interrupted install can require dependency reinstallation.
@@ -230,7 +234,7 @@ It preserves custom code in `lib/utils.ts` and `src/lib/utils.ts`.
 - It requires top-level `permissions` in GitHub Actions workflows.
 - It checks `minimumReleaseAge: 4320` in `pnpm-workspace.yaml`.
 - It checks `minimumReleaseAgeStrict: true` in `pnpm-workspace.yaml`.
-- It checks `trustPolicy: no-downgrade` in `pnpm-workspace.yaml`.
+- It checks `trustPolicy: no-downgrade` and `trustPolicyIgnoreAfter: 43200` in `pnpm-workspace.yaml`.
 - `--setup-safe-install` installs safe package manager wrappers and backs up shell configuration files.
 - If `.claude` exists, the audit checks its production environment protection hooks.
   The check needs `jq` and `realpath`.

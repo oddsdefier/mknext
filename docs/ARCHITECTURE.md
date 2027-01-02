@@ -17,7 +17,7 @@ It then copies these parts from `templates/`:
 - `AGENTS.md`, `CLAUDE.md`, `CONTEXT.md`, and `docs/` guide work.
 - `pnpm-workspace.yaml` and `.changeset/` set package and release rules.
 
-`lib/update-package.mjs` writes pinned dependencies and package scripts.
+`lib/update-package.mjs` writes package scripts, strips `^` and `~` ranges, and outputs the install plan for `pnpm add --save-exact`.
 `sync` refreshes mknext-owned templates in a generated app.
 `--migrate` uses `lib/migrate-package.mjs` and copies missing lint and format configs from `templates/`.
 It replaces ESLint and Prettier settings in an existing app.
@@ -33,6 +33,7 @@ mknext/
   install.sh
   bin/mknext
   lib/
+    agent-lint-hooks.sh
     backends.sh
     class-utilities.mjs
     claude-guard.sh
@@ -46,6 +47,7 @@ mknext/
     oxlint.mjs
     update-package.mjs
     commands/
+      add.sh
       audit.sh
       ci.sh
       create.sh
@@ -57,6 +59,8 @@ mknext/
   templates/
   tests/
   scripts/
+    git-hooks/
+    sync-shared.mjs
     sync-version.mjs
   docs/
 ```
@@ -112,7 +116,7 @@ Step 7 writes scripts, strips `^` and `~` prefixes from template dependencies, a
 Later steps copy Oxlint, anti-slop, Oxfmt, Vitest, React Doctor, Knip, Gitleaks, and GitHub Actions files.
 The default shadcn preset is `b67ek3WsVs`. It uses Base UI and Hugeicons.
 The Changesets step copies its config without an interactive command.
-The package update writes matching scripts and exact versions.
+The package update writes matching scripts, and `pnpm add --save-exact` records exact versions.
 The final create step formats the completed app.
 
 The create path does not write `.npmrc`.
@@ -156,7 +160,8 @@ The update enforces the minimum release age and does not change its config.
 - The Git check detects tracked `.env*` files.
 - The audit checks `'use client'` files for server variables such as `DATABASE_URL` and secret keys.
 - The audit checks workflows for explicit permissions.
-- The audit checks the strict three-day release delay (`minimumReleaseAge: 4320` and `minimumReleaseAgeStrict: true`).
+- The audit checks the strict three-day release delay (`minimumReleaseAge: 4320` and `minimumReleaseAgeStrict: true`) and trust policy (`trustPolicy: no-downgrade` and `trustPolicyIgnoreAfter: 43200`).
+- The audit verifies write-level agent lint hooks and production environment read guards when `.claude` or `.codex` exist.
 - `--setup-safe-install` backs up shell configuration. It creates `.bashrc.mknext.bak` or `.zshrc.mknext.bak`. It adds Socket.dev wrappers (`@socketsecurity/cli`) to check package installs for malware.
 
 Missing pnpm or Gitleaks makes the audit fail.

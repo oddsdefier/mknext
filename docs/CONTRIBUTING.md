@@ -63,12 +63,11 @@ Use a new temporary app for full create tests.
 
 `.github/workflows/ci.yml` runs on every pull request and every push to `main`.
 
-The workflow runs these checks in this order:
+The workflow runs three jobs:
 
-1. ShellCheck on every tracked `*.sh` file and `bin/mknext`
-2. `pnpm audit`
-3. Gitleaks on Git history
-4. `pnpm test`
+- `tests` (Ubuntu): ShellCheck on every tracked `*.sh` file and `bin/mknext`, `pnpm audit`, Gitleaks on Git history, `pnpm test`, and `bash tests/real_migrate_smoke.sh`.
+- `macos` (macOS): `pnpm test`.
+- `real-scaffold` (Ubuntu): `bash tests/real_scaffold_smoke.sh`.
 
 ## Changesets
 
