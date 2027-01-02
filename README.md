@@ -213,6 +213,7 @@ Supported keys are:
 - `preset`
 - `region`
 - `backend`
+- `agent`
 
 `mknext` reads settings in this order:
 
