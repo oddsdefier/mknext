@@ -35,14 +35,14 @@ case "$file_path" in
     ;;
   *)
     case "${file_path##*/}" in
-      .env.production|.env.production.local|.env.prod|.env.prod.local|.env.staging|.env.staging.local|production.local.env|prod.local.env)
+      .env.production|.env.production.local|.env.prod|.env.prod.local|.env.staging|.env.staging.local|production.local.env|prod.local.env|*firebase-adminsdk*.json|serviceAccountKey.json|service-account*.json)
         protected=1
         ;;
     esac
     ;;
 esac
 case "$command" in
-  *'.env'*|*'production'*'env'*|*'prod'*'env'*|*'env'*'production'*|*'env'*'prod'*|*'signing_keys.json'*)
+  *'.env'*|*'production'*'env'*|*'prod'*'env'*|*'env'*'production'*|*'env'*'prod'*|*'signing_keys.json'*|*'firebase-adminsdk'*|*'serviceAccountKey.json'*|*'service-account'*'.json'*)
     protected=1
     ;;
 esac
